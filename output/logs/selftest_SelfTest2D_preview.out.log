@@ -1,0 +1,59 @@
+Manim Community v0.22.1
+
+[12/08/26 23:10:03] INFO     Caching disabled.             cairo_renderer.py:89
+                    INFO     Animation 0 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\selftest\videos\selft                         
+                             est\480p15\partial_movie_                         
+                             files\SelfTest2D\uncached                         
+                             _00000.mp4'                                       
+                    INFO     Caching disabled.             cairo_renderer.py:89
+                    INFO     Animation 1 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\selftest\videos\selft                         
+                             est\480p15\partial_movie_                         
+                             files\SelfTest2D\uncached                         
+                             _00001.mp4'                                       
+                    INFO     Caching disabled.             cairo_renderer.py:89
+                    INFO     Animation 2 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\selftest\videos\selft                         
+                             est\480p15\partial_movie_                         
+                             files\SelfTest2D\uncached                         
+                             _00002.mp4'                                       
+                    INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:10:04] INFO     Animation 3 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\selftest\videos\selft                         
+                             est\480p15\partial_movie_                         
+                             files\SelfTest2D\uncached                         
+                             _00003.mp4'                                       
+SAFE: []
+                    INFO     Caching disabled.             cairo_renderer.py:89
+                    INFO     Animation 4 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\selftest\videos\selft                         
+                             est\480p15\partial_movie_                         
+                             files\SelfTest2D\uncached                         
+                             _00004.mp4'                                       
+                    INFO     Combining to Movie file.  scene_file_writer.py:877
+                    INFO                               scene_file_writer.py:999
+                             File ready at                                     
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\selftest\videos\selft                         
+                             est\480p15\SelfTest2D.mp4                         
+                             '                                                 
+                                                                               
+                    INFO     Rendered SelfTest2D                 manager.py:226
+                             Played 5 animations                               

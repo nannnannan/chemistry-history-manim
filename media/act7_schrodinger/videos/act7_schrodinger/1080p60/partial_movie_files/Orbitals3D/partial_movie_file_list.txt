@@ -1,0 +1,11 @@
+# This file records the segment order used by Manim.
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00000.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00001.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00002.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00003.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00004.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00005.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00006.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00007.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00008.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/act7_schrodinger/videos/act7_schrodinger/1080p60/partial_movie_files/Orbitals3D/uncached_00009.mp4'

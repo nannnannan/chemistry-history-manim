@@ -1,0 +1,6 @@
+# This file records the segment order used by Manim.
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/videos/smoke_test/480p15/partial_movie_files/Smoke2D/cde295cf3724c027f3cea8a70f2a802ed0cad4bc54b04193f67e9aa3a2dc8314.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/videos/smoke_test/480p15/partial_movie_files/Smoke2D/0e9cacc1d7d738b8d92ed7238520697055bb1faf9c635dbc4340e57bc98a392a.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/videos/smoke_test/480p15/partial_movie_files/Smoke2D/7920824431e0f1220c2fd3e3b280bb731c9565442daca0a79597e74ba9a688b3.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/videos/smoke_test/480p15/partial_movie_files/Smoke2D/e7685b6b628f878046a0747e650bca184608e6fd6c13ce14b306cc8309cfc550.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/videos/smoke_test/480p15/partial_movie_files/Smoke2D/8e36dd546579154eb1d20c3d2af52c9ec55dd3b87392757b6d7ef1621fa48554.mp4'

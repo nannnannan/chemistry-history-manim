@@ -1,0 +1,7 @@
+file 'C:/Users/huang/Desktop/chemistry-history-manim/output/edit/act0_v2.mp4'
+file 'C:/Users/huang/Desktop/chemistry-history-manim/output/edit/act1_v2.mp4'
+file 'C:/Users/huang/Desktop/chemistry-history-manim/output/edit/act2_v2.mp4'
+file 'C:/Users/huang/Desktop/chemistry-history-manim/output/edit/act3_v2.mp4'
+file 'C:/Users/huang/Desktop/chemistry-history-manim/output/edit/act4_v2.mp4'
+file 'C:/Users/huang/Desktop/chemistry-history-manim/output/edit/act5_v2.mp4'
+file 'C:/Users/huang/Desktop/chemistry-history-manim/output/edit/act6_v2.mp4'

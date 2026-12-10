@@ -1,0 +1,113 @@
+Manim Community v0.22.1
+
+[12/08/26 23:43:41] INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:43:44] INFO     Animation 0 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00000.m                         
+                             p4'                                               
+                    INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:43:50] INFO     Animation 1 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00001.m                         
+                             p4'                                               
+                    INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:43:57] INFO     Animation 2 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00002.m                         
+                             p4'                                               
+[12/08/26 23:43:58] INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:44:07] INFO     Animation 3 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00003.m                         
+                             p4'                                               
+                    INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:44:13] INFO     Animation 4 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00004.m                         
+                             p4'                                               
+                    INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:44:21] INFO     Animation 5 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00005.m                         
+                             p4'                                               
+                    INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:44:28] INFO     Animation 6 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00006.m                         
+                             p4'                                               
+                    INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:44:36] INFO     Animation 7 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00007.m                         
+                             p4'                                               
+                    INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:44:41] INFO     Animation 8 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00008.m                         
+                             p4'                                               
+                    INFO     Caching disabled.             cairo_renderer.py:89
+[12/08/26 23:44:44] INFO     Animation 9 : Partial     scene_file_writer.py:173
+                             movie file written in                             
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\partial_movie_files\Or                         
+                             bitals3D\uncached_00009.m                         
+                             p4'                                               
+                    INFO     Combining to Movie file.  scene_file_writer.py:877
+                    INFO                               scene_file_writer.py:999
+                             File ready at                                     
+                             'C:\Users\huang\Desktop\c                         
+                             hemistry-history-manim\me                         
+                             dia\act7_schrodinger\vide                         
+                             os\act7_schrodinger\1080p                         
+                             60\Orbitals3D.mp4'                                
+                                                                               
+                    INFO     Rendered Orbitals3D                 manager.py:226
+                             Played 10 animations                              

@@ -1,0 +1,16 @@
+﻿[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Top,Noto Sans SC,36,&H00FFFFFF,&H000000FF,&H78000000,&H78000000,0,0,0,0,100,100,1.5,0,3,6,0,8,80,80,131,1
+Style: Bottom,Noto Sans SC,36,&H00FFFFFF,&H000000FF,&H78000000,&H78000000,0,0,0,0,100,100,1.5,0,3,6,0,2,80,80,903,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:02:00.00,Top,,0,0,0,,{\fad(0,0)}1911年，卢瑟福用α粒子轰击金箔
+Dialogue: 0,0:00:00.00,0:02:00.00,Bottom,,0,0,0,,{\fad(0,0)}1911年，卢瑟福用α粒子轰击金箔

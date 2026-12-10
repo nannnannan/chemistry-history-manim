@@ -1,0 +1,4 @@
+# This file records the segment order used by Manim.
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/videos/smoke_test/480p15/partial_movie_files/Smoke3D/7a1a0d72740bc3f4639d5ba4d87ca10eb6d9e2ff708e69eb32b09efec74ead49.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/videos/smoke_test/480p15/partial_movie_files/Smoke3D/5acbebb94bba57674506407ad07da3b53c701772b5614b02f0c7fb77dccdce53.mp4'
+file 'file:C:/Users/huang/Desktop/chemistry-history-manim/media/videos/smoke_test/480p15/partial_movie_files/Smoke3D/0622d2f0bc38f3388c8e349148541621a3845f482d26a7e2d5e7487c411467c1.mp4'
