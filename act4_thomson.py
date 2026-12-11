@@ -65,6 +65,7 @@ from common import (
     chem_inscription,
     clear_updaters_recursive,
     close_to_black,
+    cue,
     en_text,
     formula,
     inscription,
@@ -74,6 +75,21 @@ from common import (
     open_from_black,
     q,
     safe_report,
+)
+from vfx import (
+    PURE_WHITE,
+    STAMP_RED,
+    camera_shake,
+    debris,
+    flash,
+    history_card,
+    card_in,
+    make_shards_disc,
+    make_stamp,
+    pulse_rings,
+    shatter,
+    stamp_slam,
+    zoom_through,
 )
 
 # ───────────────────────────── 调色 ─────────────────────────────
@@ -92,6 +108,8 @@ class ThomsonElectron(Scene):
     def construct(self) -> None:
         apply_era(self, "II")
         plaque, bar = build_hud(4, "1897 · 劈开不可分：电子", "Thomson & the Electron", "II")
+        # HUD 句柄：尺度穿刺时排除标牌与底栏
+        self._hud = (plaque, bar)
 
         open_from_black(
             self,
@@ -199,7 +217,7 @@ class ThomsonElectron(Scene):
             [X_SCREEN * SCALE, y_final, 0.0], radius=0.10, color=BEAM_HOT
         )
 
-        ins = inscription(r"y = \frac{eE}{2mv^{2}}\,x^{2}")
+        ins = inscription(r"y = \tfrac{eE}{2mv^{2}}\,x^{2}", font_size=26)
 
         # ── 演出 ─────────────────────────────────────────────────────
         self.play(
@@ -216,9 +234,42 @@ class ThomsonElectron(Scene):
             run_time=3.2, rate_func=linear,
         )
         self.wait(0.4)
-        self.play(FadeIn(hit, scale=0.4), FadeIn(ins), run_time=1.0, rate_func=EASE)
-        self.wait(3.0)
-        self.wait(2.4)
+        # ── 爆点 1：阴极射线命中荧光屏 ────────────────────────────
+        #      flash + 画面抖动 + 朱红印章「原子不可分」+ 脉冲波纹
+        #      cue: sub + stamp
+        hit_pt = np.array([X_SCREEN * SCALE, y_final, 0.0])
+        stamp = make_stamp(
+            "原子不可分", "INDIVISIBLE ?", color=STAMP_RED, font_size=28
+        )
+        stamp.move_to([3.60, 1.90, 0.0])
+        cue(self, "sub", dt=0.0)
+        self.play(
+            FadeIn(hit, scale=0.4),
+            FadeIn(ins),
+            stamp_slam(self, stamp, run_time=0.50, shake=0.05, rings=False, sound="stamp"),
+            pulse_rings(
+                point=hit_pt,
+                color=STAMP_RED,
+                n=3,
+                r0=0.12,
+                r1=0.50,
+                run_time=0.80,
+            ),
+            flash(self, peak=0.55, run_time=0.50),
+            camera_shake(self, amp=0.05, run_time=0.45),
+        )
+        self.play(
+            pulse_rings(
+                point=hit_pt,
+                color=STAMP_RED,
+                n=2,
+                r0=0.16,
+                r1=0.50,
+                run_time=0.90,
+            )
+        )
+        self.wait(1.6)
+        self.play(FadeOut(stamp), run_time=0.6, rate_func=EASE)
 
         # ── 清场 ─────────────────────────────────────────────────────
         self.play(
@@ -235,25 +286,46 @@ class ThomsonElectron(Scene):
         rng = np.random.default_rng(42)
         R_ATOM = 1.45
 
+        # 实心原子：先是光滑的一整块；第一颗电子顶开裂口时，
+        # 内部「其实早就是拼起来的」碎片结构才显影，随后真正碎裂。
         ball = Circle(
             radius=R_ATOM, stroke_width=2.4,
             stroke_color=ATOM_EDGE, fill_color=ATOM_FILL, fill_opacity=0.98,
         )
+        shards = make_shards_disc(
+            center=ORIGIN,
+            radius=R_ATOM,
+            rings=3,
+            sectors=7,
+            color=ATOM_EDGE,
+            fill_opacity=0.96,
+            stroke_width=1.2,
+            seed=5,
+        )
+        for shard in shards:
+            shard.set_fill(ATOM_FILL, opacity=0.96)
+            # 外圈 7 块保留较亮的边（球壳轮廓），内部 20 块接缝压暗——
+            # 否则会看成「飞镖靶」而不是一颗破裂的原子。
+            if float(np.linalg.norm(shard.get_center())) > R_ATOM * 0.62:
+                shard.set_stroke("#8FA8C4", width=1.8)
+            else:
+                shard.set_stroke("#33506F", width=1.0)
         sheen = make_soft_blob(
             center=UP * 0.58 + LEFT * 0.52, radius=0.90,
             color=ATOM_EDGE, peak_opacity=0.18,
         )
         self.play(FadeIn(ball), FadeIn(sheen), run_time=1.3, rate_func=EASE)
-        self.wait(2.6)
+        self.wait(2.2)
 
         electrons = VGroup()
         trails = VGroup()
-        base_angles = [0.55, 1.95, 3.45, 5.05]
-        for base in base_angles:
+        # 出射角：e2 压到 HUD 带之下、e4 抬到舞台下沿之上
+        base_angles = [0.55, 2.45, 3.45, 5.75]
+        for i, base in enumerate(base_angles):
             ang = base + float(rng.uniform(-0.16, 0.16))
             outward = np.array([np.cos(ang), np.sin(ang), 0.0])
             tangent = np.array([-np.sin(ang), np.cos(ang), 0.0])
-            p0 = outward * R_ATOM
+            p0 = outward * (R_ATOM - 0.12)   # 从碎片内部（贴近表面）出发，而不是球外凭空出现
             p1 = p0 + outward * 0.86 + tangent * 0.10
             p2 = p0 + outward * 2.05 + tangent * 0.34
             tt = np.linspace(0.0, 1.0, q(70, 140))[:, None]
@@ -262,28 +334,80 @@ class ThomsonElectron(Scene):
             trail.set_stroke(color=BEAM, width=1.8, opacity=0.5)
             dot = make_glow_dot(bez[0], radius=0.085, color=BEAM)
 
-            self.play(FadeIn(dot, scale=0.4), run_time=0.55, rate_func=EASE)
+            if i == 0:
+                # 第一颗电子：球面被顶开一道裂口，光滑表面褪去、
+                # 内部碎片结构显影，碎屑喷出（cue: crack）
+                self.play(
+                    FadeOut(ball),
+                    FadeIn(shards),
+                    FadeIn(dot, scale=0.4),
+                    debris(
+                        point=outward * R_ATOM,
+                        n=12,
+                        color=ATOM_EDGE,
+                        speed=1.5,
+                        run_time=0.55,
+                        scene=self,
+                        sound="crack",
+                    ),
+                    run_time=0.9,
+                )
+            else:
+                self.play(FadeIn(dot, scale=0.4), run_time=0.55, rate_func=EASE)
             self.play(
                 Create(trail),
                 MoveAlongPath(dot, trail),
                 run_time=1.25, rate_func=EASE,
             )
-            self.wait(0.55)
+            self.wait(0.5)
             electrons.add(dot)
             trails.add(trail)
 
         ins = chem_inscription(r"\ce{e^-}", font_size=44)
-        self.play(FadeIn(ins), run_time=1.0, rate_func=EASE)
-        self.wait(2.6)
+        self.play(FadeIn(ins), run_time=0.9, rate_func=EASE)
+        self.wait(2.4)
 
-        # 电子飘散，实心球开始软化
+        # ── 实心原子真正碎裂：碎片飞散 + 碎屑喷射（cue: crack）──
         self.play(
-            FadeOut(electrons), FadeOut(trails), FadeOut(ins),
+            FadeOut(ins),
             FadeOut(sheen),
-            run_time=1.4, rate_func=EASE,
+            shatter(
+                shards,
+                center=ORIGIN,
+                run_time=1.0,
+                spread=1.25,
+                spin=1.5,
+                scene=self,
+                sound="crack",
+            ),
+            debris(
+                point=ORIGIN,
+                n=30,
+                color=ATOM_EDGE,
+                speed=3.0,
+                run_time=0.9,
+                scene=self,
+                sound=None,
+            ),
+            run_time=1.0,
         )
-        self.wait(0.4)
-        self.play(FadeOut(ball), run_time=1.0, rate_func=EASE)
+
+        # ── 尺度穿刺：电子束连续穿过原子（cue: whoosh）──
+        clear_updaters_recursive(electrons)
+        self.play(
+            *zoom_through(
+                self,
+                center=ORIGIN,
+                factor=3.6,
+                run_time=0.9,
+                color=PURE_WHITE,
+                peak=0.40,
+                exclude=self._hud,
+            ),
+            run_time=0.9,
+        )
+        self.play(FadeOut(electrons), FadeOut(trails), run_time=0.8, rate_func=EASE)
+        self.wait(0.6)
 
     # ───────────────────── 子画面 C：葡萄干布丁模型 ─────────────────────
     def scene_c_pudding(self) -> None:
@@ -336,24 +460,33 @@ class ThomsonElectron(Scene):
         self.play(FadeIn(electrons), run_time=1.4, rate_func=EASE)
         self.wait(0.6)
 
-        ins = inscription(r"\frac{m_e}{m_H} \approx \frac{1}{1836}")
-        self.play(FadeIn(ins), run_time=1.0, rate_func=EASE)
-        self.wait(1.6)
+        ins = inscription(r"\tfrac{m_e}{m_H} \approx \tfrac{1}{1836}", font_size=24)
+        self.play(FadeIn(ins), run_time=0.9, rate_func=EASE)
+        self.wait(1.8)
 
-        # 电子在介质球内持续微振（相位推进 2π 的整数倍，循环无跳变）
-        for k in range(3):
+        # 电子在介质球内持续微振（相位推进 2π 的整数倍，循环无跳变；压缩到 6s）
+        for k in range(2):
             self.play(
                 phase.animate.set_value(2 * PI * (k + 1)),
-                run_time=5.0, rate_func=linear,
+                run_time=2.7, rate_func=linear,
             )
             if k == 0:
-                self.wait(0.8)
+                self.wait(0.6)
+
+        # ── 历史锚点：1904 葡萄干布丁模型 ──
+        card = history_card(
+            "1904", "汤姆孙", "J. J. Thomson", "1856 – 1940", "剑桥", era="II"
+        )
+        card.move_to([-4.30, 1.35, 0.0])
+        self.play(card_in(card), run_time=0.6)
+        self.wait(2.2)
+        self.play(FadeOut(card), run_time=0.6, rate_func=EASE)
 
         # ── 清场（先清 updater，再退场）──────────────────────────────
         clear_updaters_recursive(electrons)
         self.play(
             FadeOut(electrons), FadeOut(blob), FadeOut(shell), FadeOut(ins),
-            run_time=1.4, rate_func=EASE,
+            run_time=1.2, rate_func=EASE,
         )
         self.wait(0.8)
 

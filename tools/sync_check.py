@@ -20,11 +20,14 @@ import numpy as np
 from scipy import signal
 
 ROOT = Path(__file__).resolve().parent.parent
-FFMPEG = ROOT / ".venv" / "Scripts" / "ffmpeg.exe"
-FILM = ROOT / "output" / "beauty_of_chemistry_science_v2_1080p60.mp4"
-
+from ffmpeg_path import FFMPEG  # 跨平台解析（CHEM_FFMPEG → .venv → PATH）
 sys.path.insert(0, str(ROOT / "tools"))
-from make_science_cut import PARTS, TRIM_MAP, build_plan  # noqa: E402
+import v3_config as C  # noqa: E402
+from make_science_cut import build_plan, resolve_part_media  # noqa: E402
+
+FILM = C.OUT
+PARTS = C.PARTS
+TRIM_MAP = C.TRIM_MAP
 
 
 def load_audio(path: Path, sr: int = 22050) -> np.ndarray:
@@ -54,17 +57,18 @@ def main() -> None:
     for part in PARTS:
         if not part["acts"]:
             continue
-        grid = json.loads((ROOT / part["grid"]).read_text(encoding="utf-8"))
+        grid = json.loads(resolve_part_media(part)[1].read_text(encoding="utf-8"))
         plan = build_plan(part, grid, trim_map)
         print(f"\n[{part['name']}] 片内起点 {offset:.2f} s")
         print("  幕切点：")
+        base = offset - float(plan[0]["start"])  # 配乐时间 → 片内时间
         for p in plan[1:]:
-            s = strength(p["start"] + offset)
-            print(f"    {p['key']:8} {p['start'] + offset:7.2f}s  强度 {s:7.1f}  {'✓' if s > p75 else '偏弱'}")
+            s = strength(p["start"] + base)
+            print(f"    {p['key']:8} {p['start'] + base:7.2f}s  强度 {s:7.1f}  {'✓' if s > p75 else '偏弱'}")
         print("  高光拍点：")
         for p in plan:
-            s = strength(p["hl_at"] + offset)
-            print(f"    {p['key']:8} {p['hl_at'] + offset:7.2f}s  强度 {s:7.1f}  {'✓' if s > p75 else '偏弱'}  {p['hl_name']}")
+            s = strength(p["hl_at"] + base)
+            print(f"    {p['key']:8} {p['hl_at'] + base:7.2f}s  强度 {s:7.1f}  {'✓' if s > p75 else '偏弱'}  {p['hl_name']}")
         offset += plan[-1]["end"] - plan[0]["start"]
 
 

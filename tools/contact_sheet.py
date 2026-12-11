@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FFMPEG = ROOT / ".venv" / "Scripts" / "ffmpeg.exe"
+from ffmpeg_path import FFMPEG  # 跨平台解析（CHEM_FFMPEG → .venv → PATH）
 
 
 def probe_duration(video: Path) -> float:

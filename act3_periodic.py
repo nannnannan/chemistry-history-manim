@@ -17,16 +17,17 @@ Soundtrack Cue（配乐情绪与节拍建议）
             叠加极轻的弓弦；无鼓点、无贝斯。
   情绪弧线：秩序感建立（原子归位）-> 悬念与期待（虚线空位呼吸）-> 被解答的惊喜
             （Ga/Ge 填补）-> 悬置未解（推入实心球后的沉默）。
-  节拍建议：0.0s 低音脉冲进入，0.8-2.6s 骨架显形；
-            2.6-6.5s 原子按相对质量由轻到重归位，3.0s 首元素（H）落格；
-            6.5-9.4s 静默凝视，只留一枚极轻的滤波扫频；
-            9.4s 虚线空位（类铝 / 类硅）出现，10.3-13.3s 完成一整次吸气-呼气，配紧张弦乐泛音；
-            14.3-15.9s Ga/Ge 填补为第一落点（钟琴上行三音）；
-            15.9s 周期律公式浮现，16.9-19.9s 留白；
-            20.7-27.2s 周期光波扫过，脉冲低音随扫速逐列加强（此段为全段高潮）；
-            29.8s 其余元素淡出，31.8-34.4s 推入实心球；35.6-41.0s 音乐只剩单音长延音。
-  高潮卡点预估：14.3-15.9s（填补）与 20.7-27.2s（光波扫描段）；尾声 34.7s-42.9s 留白。
-  终版实测时长：42.87s（480p15 预览档）。
+  节拍建议：0.0-0.8s 开场光爆；0.8-2.6s 骨架显形；
+            3.0-7.6s 原子从外围收拢、按相对质量由轻到重归位（起点错开，不再叠影）；
+            8.6-9.5s 虚线空位（类铝 / 类硅）出现，9.8-12.8s 完成一整次吸气-呼气，配紧张弦乐泛音；
+            13.4-15.0s Ga/Ge 填补为第一落点，15.0-15.8s 落下「预言成真」印章（stamp + chime）；
+            16.4-17.4s 周期律公式浮现，18.0-19.8s 金句定格；
+            20.6-27.1s 周期光波扫过（逐族列点亮 + 画中画放大镜），脉冲低音随扫速逐列加强
+            （此段为全段高潮）；
+            29.1-30.7s 其余元素淡出，31.1-33.7s 推入实心球；
+            33.7-34.5s 落下「实心原子」印章（为 act4 埋伏笔）；38.9-40.5s 音乐只剩单音长延音。
+  高潮卡点预估：13.4-15.8s（填补 + 印章）与 20.6-27.1s（光波扫描段）；尾声 38.9-41.9s 留白。
+  终版预估时长：41.9s（V3 预览档）。
 """
 
 from __future__ import annotations
@@ -70,6 +71,7 @@ from common import (
     build_hud,
     clear_updaters_recursive,
     close_to_black,
+    cue,
     en_text,
     inscription,
     make_dashed_circle,
@@ -77,6 +79,15 @@ from common import (
     open_from_black,
     q,
     safe_report,
+)
+from vfx import (
+    STAMP_AMBER,
+    make_lens,
+    make_stamp,
+    pulse_rings,
+    quote_card,
+    scan_highlight,
+    stamp_slam,
 )
 
 # ───────────────────────────── 时代色板（Era II） ─────────────────────────────
@@ -205,14 +216,31 @@ class PeriodicOrder(Scene):
         movers = VGroup()
         flights = []
         for sym, z, mass, col, row in known:
+            # 每个原子从「自己格位方向的外圈」出发，沿径向收拢——
+            # 起点分布在外围椭圆上（|x| <= 6.0, y ∈ [-2.05, 2.65]），
+            # 避免 20 个球在原点叠成一团。
+            cell = self._cell_center(col, row)
+            direction = np.array([cell[0], cell[1] - TABLE_CY, 0.0])
+            norm = float(np.linalg.norm(direction))
+            if norm < 1e-6:
+                direction = np.array([1.0, 0.0, 0.0])
+            else:
+                direction = direction / norm
             jitter = np.array(
                 [
-                    rng.uniform(-0.52, 0.52),
-                    rng.uniform(-0.42, 0.42),
+                    rng.uniform(-0.14, 0.14),
+                    rng.uniform(-0.10, 0.10),
                     0.0,
                 ]
             )
-            grp = self._make_element(sym, mass, col, row, start=jitter)
+            start = np.array(
+                [
+                    direction[0] * 6.00 + jitter[0],
+                    TABLE_CY + direction[1] * 2.35 + jitter[1],
+                    0.0,
+                ]
+            )
+            grp = self._make_element(sym, mass, col, row, start=start)
             groups[sym] = grp
             movers.add(grp)
             flights.append(
@@ -225,7 +253,7 @@ class PeriodicOrder(Scene):
                 )
             )
         self.play(LaggedStart(*flights, lag_ratio=0.08), run_time=4.6, rate_func=EASE)
-        self.wait(2.4)
+        self.wait(1.0)
 
         # ── 3. 关键未知元素空位：类铝 / 类硅，虚线呼吸 ──
         dash_color = mix_colors(BG, BRASS, 0.85)
@@ -251,7 +279,7 @@ class PeriodicOrder(Scene):
             run_time=3.0,
             rate_func=linear,
         )
-        self.wait(1.0)
+        self.wait(0.6)
 
         # ── 4. 新发现的元素填补空位（虚线圆 -> 实心球 + 符号）──
         filled = VGroup()
@@ -270,14 +298,38 @@ class PeriodicOrder(Scene):
             rate_func=EASE,
         )
 
+        # ── 预言成真：琥珀金印章 + 脉冲波纹（cue: stamp + chime）──
+        stamp = make_stamp("预言成真", None, color=STAMP_AMBER, font_size=34)
+        stamp.move_to([0.0, -2.07, 0.0])
+        cue(self, "chime", dt=0.34)
+        self.play(
+            stamp_slam(self, stamp, run_time=0.46, shake=0.03, rings=False, sound="stamp"),
+            pulse_rings(
+                point=np.array([-1.05, -0.93, 0.0]),
+                color=STAMP_AMBER,
+                n=3,
+                r0=0.15,
+                r1=0.95,
+                run_time=0.80,
+            ),
+        )
+        self.play(FadeOut(stamp), run_time=0.6, rate_func=EASE)
+
         # ── 5. 核心揭示：门捷列夫的周期律 ──
         ins = inscription(
             r"\text{properties} = f(A),\quad A = \text{atomic mass}",
             font_size=28,
         )
         self.play(FadeIn(ins), run_time=1.0, rate_func=EASE)
-        self.wait(3.0)
-        self.play(FadeOut(ins), run_time=0.8, rate_func=EASE)
+
+        # ── 金句定格：元素的性质是原子量的周期函数 ──
+        quote = quote_card(
+            "元素的性质是原子量的周期函数", "Mendeleev, 1869", size=26
+        ).scale(0.85)
+        quote.move_to([0.0, -2.07, 0.0])
+        self.play(FadeIn(quote, shift=UP * 0.10), run_time=0.6, rate_func=EASE)
+        self.wait(1.8)
+        self.play(FadeOut(ins), FadeOut(quote), run_time=0.8, rate_func=EASE)
 
         # ── 6. 周期光波：自左向右扫过矩阵，同族元素同步亮起再回落 ──
         wave_x = ValueTracker(-5.30)
@@ -305,35 +357,40 @@ class PeriodicOrder(Scene):
 
         band.add_updater(move_band)
 
-        # 元素高亮：光波经过时放大并提亮，随后回落
-        def make_highlighter(grp, base_color, x0):
-            orig = grp.copy()
+        # 元素高亮：改用 vfx.scan_highlight——按「族列从左到右、列内自上而下」
+        # 排序，lag_ratio 让依次点亮的时间与光波位置同步（替掉手写 updater）。
+        ordered = sorted(
+            groups.values(),
+            key=lambda g: (
+                round(float(g[0].get_center()[0]), 2),
+                -float(g[0].get_center()[1]),
+            ),
+        )
+        sweep = scan_highlight(ordered, lag_ratio=0.29, run_time=6.5)
 
-            def upd(m, *args, _o=orig, _c=base_color, _x=x0):
-                d = (_x - wave_x.get_value()) / 0.55
-                k = math.exp(-d * d)
-                m.become(_o)
-                m.scale(1.0 + 0.26 * k)
-                m[0].set_fill(mix_colors(_c, "#FFFFFF", 0.55 * k), opacity=1.0)
-                m[1].set_color(mix_colors(TEXT_SUB, ACCENT, 0.85 * k))
-
-            return upd
-
-        for sym, z, mass, col, row in ELEMENTS + PREDICTED:
-            grp = groups[sym]
-            base = GROUP_COLORS[col]
-            x0 = self._cell_center(col, row)[0]
-            grp.add_updater(make_highlighter(grp, base, x0))
+        # 局部放大镜（画中画）：把 Ga 格放大，填掉左下空区
+        # 半径压到 0.46、外圈下沿 -2.59、上沿 -1.53：完全落在表格下沿 (-1.50)
+        # 与舞台下沿 (-2.65) 之间的空带里，不遮挡 Ga 格本身。
+        lens = make_lens(
+            groups["Ga"],
+            center=np.array([-1.05, -2.06, 0.0]),
+            radius=0.46,
+            scale=3.4,
+            color=BRASS,
+            connect=True,
+        )
 
         self.add(band)
-        self.play(wave_x.animate.set_value(5.30), run_time=6.5, rate_func=linear)
-        self.wait(1.2)
+        self.play(
+            wave_x.animate(run_time=6.5, rate_func=linear).set_value(5.30),
+            sweep,
+            FadeIn(lens),
+        )
+        self.wait(0.8)
 
         clear_updaters_recursive(band)
-        for sym, z, mass, col, row in ELEMENTS + PREDICTED:
-            clear_updaters_recursive(groups[sym])
-        self.play(FadeOut(band), run_time=0.8, rate_func=EASE)
-        self.wait(0.6)
+        self.play(FadeOut(band), FadeOut(lens), run_time=0.8, rate_func=EASE)
+        self.wait(0.4)
 
         # ── 7. 悬念：性质为何周期性重复？答案藏在"实心球"内部 ──
         hero = groups["C"]
@@ -349,6 +406,22 @@ class PeriodicOrder(Scene):
             run_time=2.6,
             rate_func=EASE,
         )
+
+        # ── 实心原子：琥珀金印章（为 act4 的「劈开」埋伏笔）+ 脉冲波纹 ──
+        solid_stamp = make_stamp("实心原子", "SOLID ATOM", color=STAMP_AMBER, font_size=28)
+        solid_stamp.move_to([-3.90, 1.35, 0.0])
+        self.play(
+            stamp_slam(self, solid_stamp, run_time=0.46, shake=0.035, rings=False, sound="stamp"),
+            pulse_rings(
+                point=ORIGIN,
+                color=STAMP_AMBER,
+                n=3,
+                r0=0.30,
+                r1=1.60,
+                run_time=0.80,
+            ),
+            scan_highlight([hero[0]], lag_ratio=0.0, run_time=0.80),
+        )
         self.wait(0.3)
 
         hl = Circle(
@@ -363,7 +436,8 @@ class PeriodicOrder(Scene):
             run_time=3.2,
             rate_func=linear,
         )
-        self.wait(2.2)
+        self.wait(1.6)
+        self.play(FadeOut(solid_stamp), run_time=0.5, rate_func=EASE)
 
         print(
             "SAFE:",

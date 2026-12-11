@@ -46,7 +46,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 from manim import (
     DOWN,
+    LEFT,
     PI,
+    RIGHT,
+    UP,
+    AnimationGroup,
     Arrow,
     Circle,
     Create,
@@ -64,6 +68,7 @@ from manim import (
 )
 
 import physics
+import vfx
 from common import (
     EASE,
     FORMULA_COLOR,
@@ -74,7 +79,9 @@ from common import (
     chem,
     chem_inscription,
     close_to_black,
+    cue,
     en_text,
+    fade_to_invisible,
     inscription,
     make_glow_dot,
     open_from_black,
@@ -337,6 +344,50 @@ def p_lobe_polygon(tau: float = 0.5, length: float = 1.45, sign: int = 1):
     )
 
 
+# ─────────────────── V3：右上角历史锚点 / 金句窄条 ───────────────────
+#  V3 时间轴已移到底栏，右上角 y∈[2.50, 2.95] 空出来；
+#  这里把 vfx.history_card / quote_card 的纵向大卡压扁成横向窄条（宽 ≤ 3.2、高 ≤ 0.42），
+#  贴在 x≈[3.35, 6.55] 的顶部横带里，既不压 MO 读数栏，也不压 HYB 的 sp³ 栏。
+def history_strip(
+    year: str,
+    name_zh: str,
+    name_en: str,
+    life: str,
+    place_zh: str,
+    era: str = "III",
+    max_w: float = 3.2,
+    max_h: float = 0.30,
+    right: float = 6.55,
+    y: float = 2.68,
+) -> VGroup:
+    """历史锚点横向窄条：巨大年份 + 姓名 + 生卒 + 地点，压成一行贴右上角。"""
+    card = vfx.history_card(year, name_zh, name_en, life, place_zh, era=era)
+    strip = VGroup(card[0], card[2], card[3]).arrange(RIGHT, buff=0.26, aligned_edge=DOWN)
+    s = min(max_h / max(strip.height, 1e-6), max_w / max(strip.width, 1e-6))
+    strip.scale(s)
+    strip.move_to([right, y, 0.0], aligned_edge=RIGHT)
+    strip.set_z_index(35)
+    return strip
+
+
+def quote_strip(
+    zh: str,
+    en: str = "",
+    color: str = TEXT_MAIN,
+    max_w: float = 3.2,
+    max_h: float = 0.42,
+    right: float = 2.30,
+    y: float = 2.70,
+) -> VGroup:
+    """金句卡：压扁后贴在顶部横带（与历史条左右错开）。"""
+    card = vfx.quote_card(zh, en, color=color)
+    s = min(max_h / max(card.height, 1e-6), max_w / max(card.width, 1e-6))
+    card.scale(s)
+    card.move_to([right, y, 0.0], aligned_edge=RIGHT)
+    card.set_z_index(35)
+    return card
+
+
 # ═════════════════════════ 9A · LewisOctet（2D） ═════════════════════════
 class LewisOctet(Scene):
     """1916 · Lewis：价电子 → 共用电子对 → Lewis 结构式 → 八隅体规则。"""
@@ -344,28 +395,44 @@ class LewisOctet(Scene):
     def construct(self) -> None:
         apply_era(self, "III")
         plaque, bar = build_hud(
-            8,
+            9,
             "1916 · 电子对与八隅体规则",
             "Lewis Electron-Pair Bonding",
             "III",
-            year_label="1916",
         )
         self.live = VGroup()          # 当前在场、需要一起淡出的对象
         open_from_black(
             self, FadeIn(plaque, shift=DOWN * 0.12), FadeIn(bar), run_time=0.8
         )
 
+        # ── V3 篇章卡：下篇 · 编织化学键（随后收进左上标牌）──
+        chap = vfx.chapter_card("下篇", "编织化学键", "1916 — 1931", era="III")
+        chap.move_to([0.0, 0.10, 0.0])
+        cue(self, "riser")
+        self.play(FadeIn(chap, shift=UP * 0.16), run_time=0.55)
+        self.wait(1.05)
+        self.play(
+            chap.animate.scale(0.16).move_to([-5.05, 3.42, 0.0]).set_opacity(0.0),
+            run_time=0.6,
+        )
+        self.remove(chap)
+
         self._valence_row()
         self._bonding()
         self._lewis_row()
 
         print("SAFE:", safe_report(plaque, bar, *self.live))
-        close_to_black(self, FadeOut(Group(plaque, bar, *self.live)), run_time=0.9)
+        # V3：FadeOut 在 clean_up_from_scene 会把样式复原（可能瞬间"弹回"），
+        #      统一改用 fade_to_invisible + remove，杜绝重影。
+        close_to_black(self, *fade_to_invisible(plaque, bar, *self.live), run_time=0.9)
+        self.remove(plaque, bar, *self.live)
 
     # ───────── Beat 1：孤立原子的价电子与空槽位 ─────────
     def _valence_row(self):
         row = VGroup()
+        counters = VGroup()
         atoms = []
+        vals = []
         for symbol, x in zip(("H", "C", "N", "O"), (-4.85, -1.62, 1.62, 4.85)):
             atom = build_atom(
                 symbol,
@@ -378,19 +445,29 @@ class LewisOctet(Scene):
                 show_slots=True,
             )
             n_val = 2 * len(VALENCE[symbol]["pairs"]) + len(VALENCE[symbol]["singles"])
-            count = en_text(str(n_val), font_size=15, color=DIM)
-            count.move_to(np.array([x, ROW_Y - 1.04, 0.0]))
-            atom["group"].add(count)
+            vals.append(n_val)
             atoms.append(atom)
             row.add(atom["group"])
+            # V3：价电子计数改成可滚动数值（DecimalNumber），出场后滚到真值
+            count = vfx.make_counter(0, decimals=0, font_size=15, color=DIM)
+            count.move_to(np.array([x, ROW_Y - 1.04, 0.0]))
+            counters.add(count)
 
         self.play(
             LaggedStart(*[FadeIn(a["group"]) for a in atoms], lag_ratio=0.20),
+            LaggedStart(*[FadeIn(c) for c in counters], lag_ratio=0.20),
             run_time=1.6,
-            rate_func=EASE,
         )
-        self.wait(1.5)
-        self.play(FadeOut(row), run_time=0.9, rate_func=EASE)
+        # V3：价电子计数滚动（H 1 / C 4 / N 5 / O 6）
+        self.play(
+            *[
+                vfx.roll_counter(c, 0, n, run_time=0.9, scene=self, sound="tick")
+                for c, n in zip(counters, vals)
+            ],
+            run_time=0.9,
+        )
+        self.wait(0.6)
+        self.play(FadeOut(row), FadeOut(counters), run_time=0.9, rate_func=EASE)
 
     # ───────── Beat 2：共用电子对的形成 ─────────
     def _bonding(self):
@@ -416,7 +493,7 @@ class LewisOctet(Scene):
             run_time=1.0,
             rate_func=EASE,
         )
-        self.wait(1.0)
+        self.wait(0.8)
 
         # 两个 H 靠拢（壳层相切于 ±0.5）
         self.play(
@@ -452,16 +529,24 @@ class LewisOctet(Scene):
             .set_stroke(opacity=0.8),
         )
         rings = [o["ring"], hl["ring"], hr["ring"]]
+        # V3：八隅体点亮 —— 同步脉冲波纹（O 核心向外扩散）
+        cue(self, "ping")
         self.play(
             Create(lines),
             *[r.animate.set_stroke(opacity=0.60).set_color(ACCENT) for r in rings],
+            vfx.pulse_rings(
+                point=np.array([0.0, HERO_Y, 0.0]),
+                color=ACCENT,
+                n=3,
+                r1=1.55,
+                run_time=1.0,
+            ),
             run_time=1.0,
-            rate_func=EASE,
         )
 
         self.ins_pair = inscription(r"\text{shared pair} = \text{covalent bond}", font_size=27)
         self.play(FadeIn(self.ins_pair), run_time=1.2, rate_func=EASE)
-        self.wait(1.8)
+        self.wait(1.4)
         self.play(FadeOut(self.ins_pair), run_time=1.0)
         self.hero.add(lines)
         self.live.add(self.hero)
@@ -469,12 +554,22 @@ class LewisOctet(Scene):
     # ───────── Beat 3：Lewis 结构式三联 + 八隅体铭文 ─────────
     def _lewis_row(self):
         x_positions = {"H2O": -3.95, "CO2": 0.0, "NH3": 3.95}
-        # 主角 H2O 平移缩放迁到左格（几何完全一致，无形变）
+        # V3 尺度穿刺：英雄镜头复制体在 0.7s 内冲向镜头并消失（快闪，避免留下重影），
+        #              原体同时等比迁入结构式左格（几何完全一致，无形变）
+        zoom_copy = self.hero.copy()
+        self.add(zoom_copy)
+        cue(self, "whoosh")
         self.play(
-            self.hero.animate.scale(HERO_TO_CELL).move_to(np.array([x_positions["H2O"], ROW_Y, 0.0])),
-            run_time=1.8,
-            rate_func=EASE,
+            self.hero.animate(run_time=1.8)
+            .scale(HERO_TO_CELL)
+            .move_to(np.array([x_positions["H2O"], ROW_Y, 0.0])),
+            AnimationGroup(
+                zoom_copy.animate.scale(2.6).set_opacity(0.0),
+                run_time=0.7,
+            ),
+            vfx.flash(self, peak=0.42),
         )
+        self.remove(zoom_copy)
 
         cells = {}
         for key in ("CO2", "NH3"):
@@ -491,16 +586,24 @@ class LewisOctet(Scene):
             formulas.add(f)
         self.play(
             LaggedStart(*[FadeIn(f) for f in formulas], lag_ratio=0.30),
-            run_time=1.2,
-            rate_func=EASE,
+            run_time=1.6,   # 自然错峰 = 1.0 + 0.3 + 0.3（原来 1.2 会把后两项截断后跳满）
         )
-        self.wait(1.8)
+        self.wait(1.4)
 
         self.ins_octet = inscription(
             r"\text{Octet rule}\;:\;8\,\text{ valence } e^-\;(\text{H}: 2)"
         )
         self.play(FadeIn(self.ins_octet), run_time=1.2, rate_func=EASE)
-        self.wait(2.2)
+
+        # V3 历史锚点：替换原 2.2s 静止（右上角横向窄条，不压铭文与结构式）
+        card = history_strip(
+            "1916", "路易斯", "G. N. Lewis", "1875 – 1946", "伯克利", era="III"
+        )
+        cue(self, "chime")
+        self.play(FadeIn(card, shift=LEFT * 0.25), run_time=0.55)
+        self.wait(1.15)
+        self.play(FadeOut(card, shift=RIGHT * 0.15), run_time=0.45)
+        self.remove(card)
 
         self.live.add(cells["CO2"]["group"], cells["NH3"]["group"], formulas, self.ins_octet)
 
@@ -520,13 +623,13 @@ class ValenceBond(Scene):
     def construct(self) -> None:
         apply_era(self, "III")
         plaque, bar = build_hud(
-            8,
+            10,
             "1927 · 价键理论",
             "Valence Bond Theory · σ and π Bonds",
             "III",
-            year_label="1927",
         )
         self.live = VGroup()
+        self.plaque, self.bar = plaque, bar   # 供 zoom_through 排除 HUD
         open_from_black(
             self, FadeIn(plaque, shift=DOWN * 0.12), FadeIn(bar), run_time=0.8
         )
@@ -537,7 +640,9 @@ class ValenceBond(Scene):
         self._double_bond()
 
         print("SAFE:", safe_report(plaque, bar, *self.live))
-        close_to_black(self, FadeOut(Group(plaque, bar, *self.live)), run_time=0.9)
+        # V3：FadeOut 会复原样式（可能瞬间"弹回"）→ 改用 fade_to_invisible + remove
+        close_to_black(self, *fade_to_invisible(plaque, bar, *self.live), run_time=0.9)
+        self.remove(plaque, bar, *self.live)
 
     # ───────── Beat 1：两个 1s 靠近 ─────────
     def _h2_pairing(self):
@@ -601,7 +706,7 @@ class ValenceBond(Scene):
             FadeIn(self.spin_l), FadeIn(self.spin_r),
             run_time=1.0, rate_func=EASE,
         )
-        self.wait(1.0)
+        self.wait(0.7)
 
         self.play(self.R.animate.set_value(self.R_E), run_time=3.0, rate_func=EASE)
 
@@ -613,7 +718,20 @@ class ValenceBond(Scene):
         self.e_right.clear_updaters()
 
         # 自旋翻转：平行 → 反平行（Pauli）
-        self.play(Rotate(self.spin_r, angle=PI), run_time=1.0, rate_func=EASE)
+        # V3：翻转瞬间加画面抖动 + 脉冲波纹（"平行自旋被拒"的冲击感）
+        cue(self, "boom")
+        self.play(
+            Rotate(self.spin_r, angle=PI),
+            vfx.camera_shake(self, amp=0.045, run_time=1.0, seed=3),
+            vfx.pulse_rings(
+                point=self.spin_r.get_center(),
+                color=GOLD,
+                n=2,
+                r1=1.05,
+                run_time=1.0,
+            ),
+            run_time=1.0,
+        )
         self.wait(0.3)
 
         # 两个电子落入键轴中点 → 共用电子对
@@ -642,12 +760,34 @@ class ValenceBond(Scene):
             run_time=1.0, rate_func=EASE,
         )
 
+        # V3 局部放大镜：把键轴中点的共用电子对放大成画中画
+        self.lens = vfx.make_lens(
+            source=VGroup(self.e_left, self.e_right),
+            center=[-2.45, -1.15, 0.0],
+            radius=0.85,
+            scale=3.0,
+            color=ACCENT,
+        )
+        cue(self, "ping")
+        self.play(FadeIn(self.lens), run_time=0.6)
+        self.wait(0.5)
+
         self.ins_vb = inscription(
             r"\uparrow\!\downarrow\;\text{ max. overlap }\Rightarrow\text{ covalent bond}",
             font_size=25,
         )
         self.play(FadeIn(self.ins_vb), run_time=1.2, rate_func=EASE)
-        self.wait(2.0)
+
+        # V3 历史锚点：替换原 2.0s 静止（右上角横向窄条）
+        card = history_strip(
+            "1927", "海特勒 · 伦敦", "Heitler & London", "1927", "苏黎世", era="III"
+        )
+        cue(self, "chime")
+        self.play(FadeIn(card, shift=LEFT * 0.25), run_time=0.55)
+        self.wait(1.15)
+        self.play(FadeOut(card, shift=RIGHT * 0.15), run_time=0.45)
+        self.remove(card)
+
         self.play(FadeOut(self.ins_vb), run_time=1.0)
 
         self.h2_group = Group(   # DensityField 是 ImageMobject，混合分组必须用 Group
@@ -659,7 +799,21 @@ class ValenceBond(Scene):
         self.nuclei.clear_updaters()
         self.e_left.clear_updaters()
         self.e_right.clear_updaters()
-        self.play(FadeOut(self.h2_group), run_time=1.0, rate_func=EASE)
+        # V3 尺度穿刺：σ 视图整体冲向镜头（顺接下一段 π 键；whoosh 由 zoom_through 登记）
+        self.play(
+            *vfx.zoom_through(
+                self,
+                factor=2.4,
+                center=[0.0, 0.0, 0.0],
+                run_time=0.9,
+                peak=0.55,
+                exclude=(self.plaque, self.bar, self.lens),
+            ),
+            run_time=0.9,
+        )
+        self.play(
+            FadeOut(self.h2_group), FadeOut(self.lens), run_time=0.5, rate_func=EASE
+        )
 
     # ───────── Beat 3：π 键（p 轨道肩并肩） ─────────
     def _pi_bond(self):
@@ -673,7 +827,7 @@ class ValenceBond(Scene):
             np.array([1.55, 0.0, 0.0])
         )
         self.play(FadeIn(self.pi_left), FadeIn(self.pi_right), run_time=1.2, rate_func=EASE)
-        self.wait(0.9)
+        self.wait(0.7)
 
         self.play(
             self.pi_left.animate.move_to(np.array([-self.PI_X, 0.0, 0.0])),

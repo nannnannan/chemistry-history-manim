@@ -21,7 +21,10 @@ common.py — 《化学之美》(The Beauty of Chemistry) 全片共享模块
 
 from __future__ import annotations
 
+import atexit
+import json
 import os
+from pathlib import Path
 from typing import Callable, Sequence
 
 import numpy as np
@@ -40,6 +43,7 @@ from manim import (
     Dot,
     Group,
     Icosahedron,
+    FadeIn,
     FadeOut,
     ImageMobject,
     Line,
@@ -88,6 +92,11 @@ ERA_PALETTES = {
         "accent": "#38E8FF",  # 量子电光青
         "aux": ["#FF4D8D", "#7C6CFF", "#FFD166"],  # 负相位品红 / 深空紫 / 光子金
     },
+    "IV": {
+        "bg": "#07060A",  # 终章：暖夜深空
+        "accent": "#FFD166",  # 暖金
+        "aux": ["#FF8A5B", "#7CE7FF", "#F2F6FC"],  # 余烬橙 / 星海青 / 象牙白
+    },
 }
 
 TEXT_MAIN = "#F2F6FC"  # 中文主标题
@@ -103,7 +112,10 @@ STAGE_TOP = 2.65  # 中央视觉主舞台 y ∈ [-2.65, 2.65]
 STAGE_BOTTOM = -2.65
 HUD_BOTTOM = 2.95  # 顶部标牌区 y ∈ [2.95, 3.75]
 HUD_BAR_Y = 3.28  # 时间进度条基线
-INSCRIPTION_Y = -3.32  # 底部数学铭文区中心（y ∈ [-3.70, -2.95]）
+INSCRIPTION_Y = -2.95  # 底部数学铭文区中心（V3：上移，给字幕与时间轴底栏让位；y ∈ [-3.13, -2.77]）
+SUBTITLE_Y = -3.40  # 字幕带中心（后期烧录；ASS MarginV 由 make_science_cut 换算）
+RULER_Y = -3.86  # 时间轴底栏基线（紧贴画面下缘）
+RULER_READOUT_Y = -3.73  # 底栏读数中心
 
 EASE = rate_functions.ease_in_out_cubic
 SMOOTH = rate_functions.smooth
@@ -602,115 +614,205 @@ def bilingual_plaque(
     return plaque
 
 
-ACT_YEAR_LABELS = [
-    "450 BCE",
-    "400 BCE",
-    "1661",
-    "1869",
-    "1897",
-    "1911",
-    "1913",
-    "1926",
-    "Present",
+# ───────────────────────────── 时空导览（V3 电影底栏） ─────────────────────────────
+# 16 站里程碑：(年代, 地点, 关键词, 篇章)  篇章 0=上篇·解剖原子 1=下篇·编织化学键 2=终章·万物创造
+ACT_META = [
+    ("450 BCE", "希腊", "THE QUESTION", 0),
+    ("400 BCE", "雅典", "ELEMENTS · ATOMOS", 0),
+    ("1661", "牛津", "BOYLE · ELEMENTS", 0),
+    ("1869", "圣彼得堡", "MENDELEEV", 0),
+    ("1897", "剑桥", "THOMSON", 0),
+    ("1911", "曼彻斯特", "RUTHERFORD", 0),
+    ("1913", "哥本哈根", "BOHR", 0),
+    ("1926", "苏黎世", "SCHRÖDINGER", 0),
+    ("1926", "哥廷根", "BORN · ORBITALS", 0),
+    ("1916", "伯克利", "LEWIS", 1),
+    ("1927", "苏黎世", "HEITLER · LONDON", 1),
+    ("1927", "芝加哥", "MULLIKEN", 1),
+    ("1929", "普林斯顿", "MORSE", 1),
+    ("1931", "帕萨迪纳", "PAULING", 1),
+    ("1931", "帕萨迪纳", "sp³ CARBON", 1),
+    ("PRESENT", "地球", "MOLECULAR CREATION", 2),
 ]
+ACT_YEAR_LABELS = [m[0] for m in ACT_META]
+CHAPTERS = ("上篇 · 解剖原子", "下篇 · 编织化学键", "终章 · 万物创造")
+# 幕内推进年代时的读数覆盖：(act_index, label) -> (地点, 关键词)
+TIMELINE_OVERRIDES = {(2, "1811"): ("曼彻斯特", "DALTON")}
 
 
-class EraTimelineBar(VGroup):
-    """右上角极细历史时间进度条：9 个里程碑刻度（对应 Act 0–8），高亮当前年代。
+class TimelineRuler(VGroup):
+    """V3 底部极细电影底栏：精密刻度尺 + 发光当前光标 + 「年代 · 地点 · 关键词」读数。
 
-    transition_to(i) 返回一组动画，可在一幕内推进年代（例如 Act 2：1661 → 1811）。
+    - 底部基线 + 16 个主刻度点 + 次刻度线（每格 4 条），篇章之间留一道量程缺口
+    - 已走过的刻度用时代强调色点亮，进度线从左端延伸到当前光标
+    - 当前光标 = 竖直指针 + 发光粒子
+    - 左下读数：年代（强调色）· 地点（中文）· 关键词（英文小字）
+    - 右上角：篇章标签（如「上篇 · 解剖原子」）
+
+    transition_to(i, label=...) 返回一组动画，可在一幕内推进年代。
+    全部为 Text 组件（不经过 LaTeX），3D 场景中随 lock_hud 固定在镜头平面。
     """
+
+    MINOR_PER_GAP = 4
 
     def __init__(
         self,
         act_index: int,
         era: str = "II",
         label: str | None = None,
-        width: float = 3.3,
+        place: str | None = None,
+        keyword: str | None = None,
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         self.era = era
         self.act_index = int(act_index)
-        self.bar_width = width
-        self.labels_text = list(ACT_YEAR_LABELS)
-        if label:
-            self.labels_text[self.act_index] = label
         self.accent = ERA_PALETTES[era]["accent"]
-        self.x_right = SAFE_X - 0.06  # 内缩，保证末端刻度点不越出安全区
-        self.x_left = SAFE_X - width + 0.06
-        self.y = HUD_BAR_Y
-        n = len(self.labels_text)
-        self.tick_xs = np.linspace(self.x_left, self.x_right, n)
+        self._skip_safe = True  # 底栏按设计紧贴画面下缘，不参与安全区自检
+        n = len(ACT_META)
+        self.x_left = -SAFE_X + 0.05
+        self.x_right = SAFE_X - 0.05
+        self.y = RULER_Y
+        # 每一步基础间距 1.0；篇章交界处额外加 0.34，形成一道「量程缺口」
+        steps = np.array(
+            [
+                1.0 + (0.34 if ACT_META[i][3] != ACT_META[i - 1][3] else 0.0)
+                for i in range(1, n)
+            ]
+        )
+        xs = np.concatenate([[0.0], np.cumsum(steps)])
+        self.tick_xs = self.x_left + (self.x_right - self.x_left) * xs / xs[-1]
 
         self.base = Line(
             [self.x_left, self.y, 0.0],
             [self.x_right, self.y, 0.0],
-            stroke_width=1.2,
+            stroke_width=1.0,
             color=TEXT_SUB,
-        ).set_opacity(0.32)
-        self.progress = Line(
-            [self.x_left, self.y, 0.0],
-            [self.tick_xs[self.act_index], self.y, 0.0],
-            stroke_width=2.2,
-            color=self.accent,
+        ).set_opacity(0.30)
+        self.minors = VGroup()
+        for i in range(n - 1):
+            if ACT_META[i + 1][3] != ACT_META[i][3]:
+                continue
+            a, b = self.tick_xs[i], self.tick_xs[i + 1]
+            for k in range(1, self.MINOR_PER_GAP + 1):
+                x = a + (b - a) * k / (self.MINOR_PER_GAP + 1)
+                self.minors.add(
+                    Line(
+                        [x, self.y, 0.0],
+                        [x, self.y + 0.035, 0.0],
+                        stroke_width=1.0,
+                        color=TEXT_SUB,
+                    ).set_opacity(0.24)
+                )
+        self.ticks = VGroup(*[self._make_tick(i, self.act_index) for i in range(n)])
+        self.progress = self._make_progress(self.act_index)
+        self.cursor = self._make_cursor(self.act_index)
+        self.meta = self._meta(self.act_index, label, place, keyword)
+        self.readout = self._make_readout(*self.meta)
+        self.chapter_tag = self._make_chapter_tag(self.meta[3])
+        self.add(
+            self.base,
+            self.minors,
+            self.progress,
+            self.ticks,
+            self.cursor,
+            self.readout,
+            self.chapter_tag,
         )
-        self.ticks = VGroup(*[self._make_tick(i) for i in range(n)])
-        self.labels = VGroup()
-        for i, (x, text) in enumerate(zip(self.tick_xs, self.labels_text)):
-            t = en_text(text, font_size=15, color=self.accent)
-            t.move_to([x, self.y + 0.30, 0.0])
-            if t.get_left()[0] < self.x_left:
-                t.align_to(np.array([self.x_left, 0.0, 0.0]), LEFT)
-            if t.get_right()[0] > self.x_right:
-                t.align_to(np.array([self.x_right, 0.0, 0.0]), RIGHT)
-            t.set_opacity(1.0 if i == self.act_index else 0.0)
-            self.labels.add(t)
-        self.add(self.base, self.progress, self.ticks, self.labels)
         self.set_z_index(10)
 
-    def _make_tick(self, i: int) -> Dot:
+    def _make_tick(self, i: int, current: int) -> Dot:
         x = self.tick_xs[i]
-        if i == self.act_index:
-            return Dot([x, self.y, 0.0], radius=0.058, color=self.accent, stroke_width=0)
-        if i < self.act_index:
+        if i <= current:
             return Dot(
-                [x, self.y, 0.0], radius=0.034, color=self.accent, fill_opacity=0.75, stroke_width=0
+                [x, self.y, 0.0],
+                radius=0.030,
+                color=self.accent,
+                fill_opacity=1.0 if i == current else 0.72,
+                stroke_width=0,
             )
         return Dot(
-            [x, self.y, 0.0], radius=0.034, color=TEXT_SUB, fill_opacity=0.32, stroke_width=0
+            [x, self.y, 0.0], radius=0.030, color=TEXT_SUB, fill_opacity=0.34, stroke_width=0
         )
 
-    def transition_to(self, act_index: int, label: str | None = None) -> list:
-        """返回把高亮推进到 act_index 的动画列表。"""
-        act_index = int(act_index)
+    def _make_progress(self, i: int) -> Line:
+        return Line(
+            [self.x_left, self.y, 0.0],
+            [self.tick_xs[i], self.y, 0.0],
+            stroke_width=2.0,
+            color=self.accent,
+        )
+
+    def _make_cursor(self, i: int) -> VGroup:
+        x = self.tick_xs[i]
+        needle = Line(
+            [x, self.y, 0.0], [x, self.y + 0.17, 0.0], stroke_width=1.6, color=self.accent
+        )
+        glow = make_glow_dot([x, self.y, 0.0], radius=0.042, color=self.accent, halos=2)
+        return VGroup(needle, glow)
+
+    def _meta(self, i: int, label=None, place=None, keyword=None) -> tuple:
+        year, p, k, chapter = ACT_META[int(i)]
         if label:
-            self.labels_text[act_index] = label
-            new_label = en_text(label, font_size=15, color=self.accent)
-            new_label.move_to([self.tick_xs[act_index], self.y + 0.30, 0.0])
-            if new_label.get_left()[0] < self.x_left:
-                new_label.align_to(np.array([self.x_left, 0.0, 0.0]), LEFT)
-            if new_label.get_right()[0] > self.x_right:
-                new_label.align_to(np.array([self.x_right, 0.0, 0.0]), RIGHT)
-            self.labels[act_index].become(new_label)
-            self.labels[act_index].set_opacity(0.0)
-        self.act_index = act_index
+            year = label
+            if (int(i), label) in TIMELINE_OVERRIDES:
+                p, k = TIMELINE_OVERRIDES[(int(i), label)]
+        return (year, place or p, keyword or k, chapter)
+
+    def _make_readout(self, year: str, place: str, keyword: str, chapter: int) -> VGroup:
+        y = en_text(year, font_size=18, color=self.accent)
+        sep1 = en_text("·", font_size=14, color=TEXT_SUB).set_opacity(0.6)
+        p = zh_text(place, font_size=15, color=TEXT_MAIN).set_opacity(0.88)
+        sep2 = en_text("·", font_size=14, color=TEXT_SUB).set_opacity(0.6)
+        k = en_text(keyword, font_size=12, color=TEXT_SUB)
+        g = VGroup(y, sep1, p, sep2, k).arrange(RIGHT, buff=0.11)
+        # 右移 0.12：避免与第 0 站光标的指针 / 光晕重叠
+        g.move_to([self.x_left + 0.12, RULER_READOUT_Y, 0.0], aligned_edge=LEFT)
+        return g
+
+    def _make_chapter_tag(self, chapter: int) -> Text:
+        t = zh_text(CHAPTERS[int(chapter)], font_size=14, color=TEXT_SUB).set_opacity(0.72)
+        t.move_to([SAFE_X, SAFE_Y - 0.14, 0.0], aligned_edge=RIGHT)
+        return t
+
+    def transition_to(
+        self,
+        act_index: int,
+        label: str | None = None,
+        place: str | None = None,
+        keyword: str | None = None,
+    ) -> list:
+        """返回把光标推进到 act_index 的动画列表（读数同步换成年份 / 地点 / 关键词）。"""
+        act_index = int(act_index)
+        meta = self._meta(act_index, label, place, keyword)
+        new_readout = self._make_readout(*meta)
+        new_tag = self._make_chapter_tag(meta[3])
+        dx = float(self.tick_xs[act_index] - self.tick_xs[self.act_index])
         anims = [
-            Transform(
-                self.progress,
-                Line(
-                    [self.x_left, self.y, 0.0],
-                    [self.tick_xs[act_index], self.y, 0.0],
-                    stroke_width=2.2,
-                    color=self.accent,
-                ),
-            )
+            Transform(self.progress, self._make_progress(act_index)),
+            *[Transform(dot, self._make_tick(i, act_index)) for i, dot in enumerate(self.ticks)],
+            self.cursor.animate.shift([dx, 0.0, 0.0]),
+            FadeOut(self.readout, shift=UP * 0.05),
+            FadeIn(new_readout, shift=UP * 0.05),
         ]
-        for i, dot in enumerate(self.ticks):
-            anims.append(Transform(dot, self._make_tick(i)))
-        for i, text in enumerate(self.labels):
-            anims.append(text.animate.set_opacity(1.0 if i == act_index else 0.0))
+        self.remove(self.readout)
+        self.add(new_readout)
+        self.readout = new_readout
+        if meta[3] != self.meta[3]:
+            anims += [FadeOut(self.chapter_tag), FadeIn(new_tag)]
+            self.remove(self.chapter_tag)
+            self.add(new_tag)
+            self.chapter_tag = new_tag
+        self.meta = meta
+        self.act_index = act_index
         return anims
+
+
+# 旧名兼容：V2 的右上角进度条已由底部电影底栏取代
+EraTimelineBar = TimelineRuler
+
+
+
 
 
 def build_hud(
@@ -719,11 +821,13 @@ def build_hud(
     en_subtitle: str,
     era: str,
     year_label: str | None = None,
+    place: str | None = None,
+    keyword: str | None = None,
 ):
-    """一次性生成左上角双语标牌 + 右上角时间进度条。"""
+    """一次性生成左上角双语标牌 + 底部电影底栏（时间轴）。"""
     return (
         bilingual_plaque(zh_title, en_subtitle, era=era),
-        EraTimelineBar(act_index, era=era, label=year_label),
+        TimelineRuler(act_index, era=era, label=year_label, place=place, keyword=keyword),
     )
 
 
@@ -828,14 +932,75 @@ def chem_inscription(tex: str, font_size: int = 30, color: str = FORMULA_COLOR, 
     return inscription(tex, font_size=font_size, color=color, y=y, x=x, tex_template=chem_tex_template())
 
 
-# ───────────────────────────── 跨幕黑场过渡 ─────────────────────────────
-def black_curtain(scene, opacity: float = 1.0):
-    """全屏黑色遮罩（已加入场景，z_index 最高；3D 场景自动锁定在镜头平面）。"""
+# ───────────────────────────── 跨幕光爆过渡（V3：禁止黑屏断气） ─────────────────────────────
+# 成片分幕顺序（模块, 场景类, 时代）。close_to_black 用「下一幕」的时代强调色做光爆，
+# open_from_black 用「上一幕」的颜色收束 —— 两幕在切点处是同一帧满屏光色，拼接无痕。
+SCENE_SEQUENCE = [
+    ("act0_prologue", "Prologue", "I"),
+    ("act1_elements", "ClassicalElements", "I"),
+    ("act2_dalton", "SolidAtoms", "II"),
+    ("act3_periodic", "PeriodicOrder", "II"),
+    ("act4_thomson", "ThomsonElectron", "II"),
+    ("act5_rutherford", "RutherfordScattering", "II"),
+    ("act6_bohr", "BohrSpectrum", "III"),
+    ("act7_schrodinger", "DeBroglieRadial", "III"),
+    ("act7_schrodinger", "Orbitals3D", "III"),
+    ("act9_lewis_vb", "LewisOctet", "III"),
+    ("act9_lewis_vb", "ValenceBond", "III"),
+    ("act9_mo_hybrid", "MolecularOrbital", "III"),
+    ("act8_bonds", "MorseBond", "III"),
+    ("act9_mo_hybrid", "Hybridization", "III"),
+    ("act8_bonds", "TetrahedralFinale", "III"),
+    ("act10_finale", "Finale", "IV"),
+]
+FLASH_WHITE_MIX = 0.62  # 光爆色 = 下一幕强调色与白的混合比例
+ZOOM_THROUGH = 2.4  # 收尾时全场「尺度穿刺」的放大倍数
+
+
+def _sequence():
+    """成片分幕顺序；环境变量 CHEM_SEQUENCE（"Scene:era,Scene:era"）可覆盖（样片用）。"""
+    override = os.environ.get("CHEM_SEQUENCE")
+    if override:
+        out = []
+        for item in override.split(","):
+            name, _, era = item.partition(":")
+            out.append(("", name.strip(), era.strip() or "II"))
+        return out
+    return SCENE_SEQUENCE
+
+
+def _own_era(scene):
+    """本幕在成片顺序里的时代；片头第一幕或不在顺序里返回 None（黑场淡入）。"""
+    cls = type(scene).__name__
+    for i, (_, name, era) in enumerate(_sequence()):
+        if name == cls:
+            return None if i == 0 else era
+    return None
+
+
+def _neighbor_era(scene, step: int):
+    seq = _sequence()
+    names = [c for _, c, _ in seq]
+    cls = type(scene).__name__
+    if cls in names:
+        i = names.index(cls) + step
+        if 0 <= i < len(names):
+            return seq[i][2]
+    return None
+
+
+def flash_color(era: str) -> str:
+    """某一时代的光爆色（与该时代强调色同色相的亮色）。"""
+    return mix_colors(ERA_PALETTES[era]["accent"], "#FFFFFF", FLASH_WHITE_MIX)
+
+
+def black_curtain(scene, opacity: float = 1.0, color: str = BLACK):
+    """全屏遮罩（已加入场景，z_index 最高；3D 场景自动锁定在镜头平面）。"""
     rect = Rectangle(
         width=config.frame_width + 0.6,
         height=config.frame_height + 0.6,
         stroke_width=0,
-        fill_color=BLACK,
+        fill_color=color,
         fill_opacity=opacity,
     )
     rect.set_z_index(100)
@@ -846,21 +1011,63 @@ def black_curtain(scene, opacity: float = 1.0):
 
 
 def open_from_black(scene, *intro_anims, run_time: float = 0.8):
-    """开场：全黑遮罩淡出，同时播放入场动画（跨幕拼接无痕）。
+    """开场过渡：本幕时代色的光爆从满屏向中心收束，同时播放入场动画。
 
-    用法：self.open_from_black(FadeIn(plaque), FadeIn(bar), run_time=0.8)
+    收尾（close_to_black）用的是「下一幕」的时代色，开场用的是「本幕」的时代色 ——
+    两者在切点处是同一个颜色，拼接无跳色。片头（不在成片顺序里）仍是黑场淡入。用法：
+        self.open_from_black(FadeIn(plaque), FadeIn(bar), run_time=0.8)
     """
-    curtain = black_curtain(scene, opacity=1.0)
-    scene.play(FadeOut(curtain), *intro_anims, run_time=run_time, rate_func=EASE)
+    own = _own_era(scene)
+    color = flash_color(own) if own else BLACK
+    curtain = black_curtain(scene, opacity=1.0, color=color)
+    anims = [FadeOut(curtain), *intro_anims]
+    if own:
+        halo = make_soft_blob(
+            ORIGIN, radius=7.6, color=ERA_PALETTES[own]["accent"], peak_opacity=0.55, layers=10
+        )
+        halo.set_z_index(99)
+        if hasattr(scene, "add_fixed_in_frame_mobjects"):
+            scene.add_fixed_in_frame_mobjects(halo)
+        anims.append(
+            halo.animate(remover=True).scale(0.06).set_opacity(0.0)
+        )
+    scene.play(*anims, run_time=run_time, rate_func=EASE)
 
 
 def close_to_black(scene, *outro_anims, run_time: float = 0.9):
-    """收尾：退场动画与全黑遮罩淡入同时进行，最后停在全黑。
+    """收尾过渡：全场「尺度穿刺」放大穿过 + 下一幕时代色的光爆铺满画面。
 
-    用法：self.close_to_black(FadeOut(everything), run_time=0.9)
+    最后一帧是满屏光爆色，下一幕第一帧是同一颜色（见 open_from_black），拼接处无黑场、无跳色。
+    片尾（无下一幕）仍是黑场。用法：
+        self.close_to_black(FadeOut(everything), run_time=0.9)
     """
-    curtain = black_curtain(scene, opacity=0.0)
-    scene.play(*outro_anims, curtain.animate.set_fill(BLACK, opacity=1.0), run_time=run_time, rate_func=EASE)
+    nxt = _neighbor_era(scene, 1)
+    color = flash_color(nxt) if nxt else BLACK
+    curtain = black_curtain(scene, opacity=0.0, color=color)
+    touched = set()
+    for anim in outro_anims:
+        mob = getattr(anim, "mobject", None)
+        if mob is not None:
+            touched.update(id(m) for m in mob.get_family())
+    zooms = []
+    for mob in list(scene.mobjects):
+        if mob is curtain or any(id(m) in touched for m in mob.get_family()):
+            continue
+        zooms.append(
+            mob.animate(rate_func=rate_functions.ease_in_cubic).scale(
+                ZOOM_THROUGH, about_point=ORIGIN
+            )
+        )
+    # 光爆在 78% 处就铺满，最后两帧保持满屏光色 —— 与下一幕首帧完全同色，拼接无跳变
+    def _fill_by_78(t: float) -> float:
+        return min(1.0, (t / 0.78) ** 2)
+
+    scene.play(
+        *outro_anims,
+        *zooms,
+        curtain.animate(rate_func=_fill_by_78).set_fill(color, opacity=1.0),
+        run_time=run_time,
+    )
 
 
 # ───────────────────────────── 布局自检 ─────────────────────────────
@@ -868,7 +1075,7 @@ def safe_report(*mobs) -> list:
     """返回越出安全区（|x| > 6.65 或 |y| > 3.75）的元素描述列表；空列表表示合规。"""
     problems = []
     for mob in mobs:
-        if mob is None:
+        if mob is None or getattr(mob, "_skip_safe", False):
             continue
         left, right = mob.get_left()[0], mob.get_right()[0]
         bottom, top = mob.get_bottom()[1], mob.get_top()[1]
@@ -898,3 +1105,49 @@ def clear_updaters_recursive(mob) -> None:
     """退场前清空自身与全部子对象的 updater（防 always_redraw 残留）。"""
     for m in mob.get_family():
         m.clear_updaters()
+
+
+# ───────────────────────────── SFX 事件记录（V3 音画拟音管线） ─────────────────────────────
+_SFX_CUES: list[dict] = []
+
+
+def cue(scene, name: str, dt: float = 0.0, gain: float = 1.0, **meta) -> None:
+    """登记一个 SFX 触发点。
+
+    scene.time 是「当前动画起点」的时刻；dt 为动画内部偏移（秒）。
+    渲染进程退出时自动把全部事件写到 $CHEM_SFX_DIR/<Scene>.json（默认 output/sfx/）。
+    """
+    _SFX_CUES.append(
+        dict(
+            scene=type(scene).__name__,
+            t=round(float(scene.time) + float(dt), 4),
+            name=str(name),
+            gain=float(gain),
+            **meta,
+        )
+    )
+
+
+def _dump_sfx_cues() -> None:
+    if not _SFX_CUES:
+        return
+    out_dir = Path(
+        os.environ.get(
+            "CHEM_SFX_DIR", str(Path(__file__).resolve().parent / "output" / "sfx")
+        )
+    )
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        by_scene: dict[str, list[dict]] = {}
+        for c in _SFX_CUES:
+            by_scene.setdefault(c["scene"], []).append(c)
+        for scene_name, cues in by_scene.items():
+            cues.sort(key=lambda c: c["t"])
+            (out_dir / f"{scene_name}.json").write_text(
+                json.dumps(cues, ensure_ascii=False, indent=1), encoding="utf-8"
+            )
+    except Exception as exc:  # 拟音记录失败不应影响渲染
+        print(f"[common] SFX 事件写入失败：{exc}")
+
+
+atexit.register(_dump_sfx_cues)

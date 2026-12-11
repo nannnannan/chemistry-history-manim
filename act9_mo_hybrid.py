@@ -92,14 +92,17 @@ from manim import (
     LaggedStart,
     Line,
     MathTex,
+    RIGHT,
     ReplacementTransform,
     Scene,
+    UP,
     VGroup,
     VMobject,
     ValueTracker,
 )
 
 import physics
+import vfx
 from common import (
     EASE,
     FORMULA_COLOR,
@@ -109,7 +112,9 @@ from common import (
     build_hud,
     chem,
     close_to_black,
+    cue,
     en_text,
+    fade_to_invisible,
     fit_cloud,
     inscription,
     make_glow_cloud,
@@ -196,6 +201,51 @@ TET_DIRS = np.array(
         [0.0, -0.5773502692, -0.8164965809],
     ]
 )
+
+
+# ─────────────────── V3：右上角历史锚点 / 金句窄条 ───────────────────
+#  V3 时间轴已移到底栏，右上角 y∈[2.50, 2.95] 空出来；
+#  把 vfx.history_card / quote_card 的纵向大卡压扁成横向窄条（宽 ≤ 3.2、高 ≤ 0.42），
+#  贴在顶部横带里，既不压 MO 右侧读数栏（x=4.40, y∈[-0.2,0.9]），
+#  也不压 HYB 的 sp³ 栏符号（x=4.30, y≈2.20）。
+def history_strip(
+    year: str,
+    name_zh: str,
+    name_en: str,
+    life: str,
+    place_zh: str,
+    era: str = "III",
+    max_w: float = 3.2,
+    max_h: float = 0.30,
+    right: float = 6.55,
+    y: float = 2.68,
+) -> VGroup:
+    """历史锚点横向窄条：巨大年份 + 姓名 + 生卒 + 地点，压成一行贴右上角。"""
+    card = vfx.history_card(year, name_zh, name_en, life, place_zh, era=era)
+    strip = VGroup(card[0], card[2], card[3]).arrange(RIGHT, buff=0.26, aligned_edge=DOWN)
+    s = min(max_h / max(strip.height, 1e-6), max_w / max(strip.width, 1e-6))
+    strip.scale(s)
+    strip.move_to([right, y, 0.0], aligned_edge=RIGHT)
+    strip.set_z_index(35)
+    return strip
+
+
+def quote_strip(
+    zh: str,
+    en: str = "",
+    color: str = TEXT_MAIN,
+    max_w: float = 3.2,
+    max_h: float = 0.42,
+    right: float = 2.30,
+    y: float = 2.70,
+) -> VGroup:
+    """金句卡：压扁后贴在顶部横带（与历史条左右错开）。"""
+    card = vfx.quote_card(zh, en, color=color)
+    s = min(max_h / max(card.height, 1e-6), max_w / max(card.width, 1e-6))
+    card.scale(s)
+    card.move_to([right, y, 0.0], aligned_edge=RIGHT)
+    card.set_z_index(35)
+    return card
 
 
 # ═══════════════════════ 通用数值工具 ═══════════════════════
@@ -352,14 +402,14 @@ class MolecularOrbital(Scene):
     def construct(self) -> None:
         apply_era(self, "III")
         plaque, bar = build_hud(
-            8,
+            11,
             "1927 · 分子轨道理论",
             "Molecular Orbital Theory",
             "III",
-            year_label="1927",
         )
         stardust = make_stardust(n=q(70, 160), seed=7, bg=BG)
         self.add(stardust)
+        self.plaque, self.bar = plaque, bar   # 供 zoom_through 排除 HUD
 
         open_from_black(
             self,
@@ -381,38 +431,15 @@ class MolecularOrbital(Scene):
         ))
 
         self.field.clear_updaters()
+        # V3：FadeOut 会在 clean_up_from_scene 把样式复原（可能瞬间"弹回"），
+        #      改用 fade_to_invisible（只作用于仍在场的对象）+ 兜底 remove，杜绝重影。
         close_to_black(
             self,
-            FadeOut(
-                Group(          # 含 PMobject 点云 / ImageMobject，混合分组必须用 Group
-                    plaque,
-                    bar,
-                    stardust,
-                    self.nuclei,
-                    self.node,
-                    self.lab_atomic,
-                    self.lab_bond,
-                    self.lab_anti,
-                    self.axis_group,
-                    self.ao_group,
-                    self.corr_group,
-                    self.mo_lines,
-                    self.mo_labels,
-                    self.arrows_h2,
-                    self.arrows_he2,
-                    self.arrows_o2,
-                    self.readout_h2,
-                    self.readout_he2,
-                    self.readout_o2,
-                    self.note_he2,
-                    self.note_o2,
-                    self.ins_bo,
-                    self.benzene,
-                    self.benzene_label,
-                )
-            ),
+            FadeOut(stardust),        # 星尘是 PMobject：只有 FadeOut 能改写逐点 rgba
+            *fade_to_invisible(plaque, bar, self.benzene, self.benzene_label),
             run_time=0.9,
         )
+        self.remove(plaque, bar, stardust, self.benzene, self.benzene_label)
 
     # ───────── 相 1：LCAO 叠加（真实密度场） ─────────
     def _molecular_view(self) -> None:
@@ -479,7 +506,7 @@ class MolecularOrbital(Scene):
             run_time=1.6,
             rate_func=EASE,
         )
-        self.wait(1.8)
+        self.wait(1.6)
 
         # 相消叠加 → 反键（核间出现节面）
         self.play(
@@ -490,7 +517,7 @@ class MolecularOrbital(Scene):
             run_time=1.4,
             rate_func=EASE,
         )
-        self.wait(1.8)
+        self.wait(1.6)
 
     def _state_label(self, tex: str, word: str, color: str) -> VGroup:
         sym = MathTex(tex, font_size=28, color=color)
@@ -618,11 +645,14 @@ class MolecularOrbital(Scene):
         self.arrows_he2 = self._arrows(MO_OCC_HE2)
         self.arrows_o2 = self._arrows(MO_OCC_O2)
 
-        self.readout_h2, self.note_h2 = self._readout(r"\ce{H2}", 1, None, DIM)
+        # V3：键级以可滚动计数器呈现（H₂ 0→1，He₂ 1→0，O₂ 0→2）
+        self.readout_h2, self.note_h2 = self._readout(r"\ce{H2}", 1, None, DIM, start=0)
         self.readout_he2, self.note_he2 = self._readout(
-            r"\ce{He2}", 0, "does not exist", MAGENTA
+            r"\ce{He2}", 0, "does not exist", MAGENTA, start=1
         )
-        self.readout_o2, self.note_o2 = self._readout(r"\ce{O2}", 2, "paramagnetic", GOLD)
+        self.readout_o2, self.note_o2 = self._readout(
+            r"\ce{O2}", 2, "paramagnetic", GOLD, start=0
+        )
 
         # 分阶段登场
         self.play(Create(self.axis_group), FadeIn(self.ao_1s), run_time=0.9)
@@ -635,7 +665,14 @@ class MolecularOrbital(Scene):
             run_time=0.9,
         )
         self.play(FadeIn(self.arrows_h2), FadeIn(self.readout_h2), run_time=0.8)
-        self.wait(1.3)
+        # V3：H₂ 键级数值滚动 0 -> 1
+        self.play(
+            vfx.roll_counter(
+                self.readout_h2.bo_counter, 0, 1, run_time=0.9, scene=self, sound="tick"
+            ),
+            run_time=0.9,
+        )
+        self.wait(0.4)
 
     def _arrows(self, occ: dict) -> VGroup:
         """在能级线上画电子箭头：成对为 ↑↓（白），未成对为单箭头（金）。"""
@@ -672,35 +709,57 @@ class MolecularOrbital(Scene):
                     group.add(up)
         return group
 
-    def _readout(self, mol_tex: str, bond_order: int, note, note_color: str):
+    def _readout(self, mol_tex: str, bond_order: int, note, note_color: str,
+                 start: float | None = None):
         """右侧读数栏：返回 (主组：分子式 + 键级, 备注文字或 None)。
 
         主组用 ReplacementTransform 在三个分子之间做形变过渡（不会重影）；
         备注单独存在、先退后进，避免两行文字叠在一起。
+        V3：键级数字改成 DecimalNumber 计数器（start → bond_order 之间可滚动）。
         """
         mol = chem(mol_tex, font_size=34)
-        bo = MathTex(r"\text{bond order} = %d" % bond_order, font_size=26,
-                     color=FORMULA_COLOR)
+        cnt = vfx.make_counter(
+            float(bond_order if start is None else start),
+            decimals=0,
+            font_size=26,
+            color=FORMULA_COLOR,
+        )
+        bo = VGroup(
+            MathTex(r"\text{bond order} =", font_size=26, color=FORMULA_COLOR),
+            cnt,
+        ).arrange(RIGHT, buff=0.08)
         group = VGroup(mol, bo).arrange(DOWN, buff=0.30)
         group.move_to([MO_READOUT_X, 0.35, 0.0])
         note_mob = None
         if note:
             note_mob = en_text(note, font_size=15, color=note_color)
             note_mob.move_to([MO_READOUT_X, -0.75, 0.0])
+        group.bo_counter = cnt          # 供 vfx.roll_counter 使用
         return group, note_mob
 
     # ───────── 相 2 续：三个分子的键级 ─────────
     def _examples(self) -> None:
         # He2：反键轨道被填满 → 键级 0
+        # V3：冲突印章「不存在 / DOES NOT EXIST」砸在读数栏上方（朱红 = 冲突）
+        stamp = vfx.make_stamp("不存在", "DOES NOT EXIST", color=vfx.STAMP_RED)
+        stamp.move_to([MO_READOUT_X, 1.62, 0.0])
+        self.add(stamp)
         self.play(
             FadeOut(self.arrows_h2),
             FadeIn(self.arrows_he2),
             ReplacementTransform(self.readout_h2, self.readout_he2),
             FadeIn(self.note_he2),
+            vfx.stamp_slam(self, stamp, run_time=0.9),
             run_time=0.9,
-            rate_func=EASE,
         )
-        self.wait(1.2)
+        # V3：He₂ 键级数值滚动 1 -> 0
+        self.play(
+            vfx.roll_counter(
+                self.readout_he2.bo_counter, 1, 0, run_time=0.9, scene=self, sound="tick"
+            ),
+            run_time=0.9,
+        )
+        self.wait(0.3)
 
         # O2：2s / 2p 能级与相关线登场
         self.play(
@@ -719,16 +778,50 @@ class MolecularOrbital(Scene):
             rate_func=EASE,
         )
         self.play(Create(self.corr_2p), run_time=0.8)
-        self.play(FadeOut(self.note_he2), run_time=0.35)
+        # 印章退场（He₂ 段落结束）+ 备注淡出
+        self.play(FadeOut(self.note_he2), FadeOut(stamp), run_time=0.35)
+        # V3：π*₂p 两个未成对电子 → 画中画放大镜 + 脉冲波纹
+        self.lens = vfx.make_lens(
+            source=VGroup(*self.arrows_o2[-2:]),   # π*₂p 上的两个单箭头（未成对）
+            center=[3.30, 1.72, 0.0],
+            radius=0.58,
+            scale=2.6,
+            color=GOLD,
+            connect=False,
+        )
+        cue(self, "ping")
         self.play(
             FadeOut(self.arrows_he2),
             FadeIn(self.arrows_o2),
             ReplacementTransform(self.readout_he2, self.readout_o2),
             FadeIn(self.note_o2),
+            FadeIn(self.lens),
+            vfx.pulse_rings(
+                point=[MO_MO_X - 0.43, MO_LEVEL_Y["pi2*"], 0.0],
+                color=GOLD,
+                n=2,
+                r1=0.75,
+                run_time=0.55,
+            ),
             run_time=0.55,
-            rate_func=EASE,
         )
-        self.wait(1.5)
+        # V3：O₂ 键级数值滚动 0 -> 2（顺磁性）
+        self.play(
+            vfx.roll_counter(
+                self.readout_o2.bo_counter, 0, 2, run_time=0.8, scene=self, sound="tick"
+            ),
+            run_time=0.8,
+        )
+
+        # V3 历史锚点：替换原 1.5s 静止（右上角横向窄条，不压读数栏）
+        card = history_strip(
+            "1927", "马利肯", "R. S. Mulliken", "1896 – 1986", "芝加哥", era="III"
+        )
+        cue(self, "chime")
+        self.play(FadeIn(card, shift=LEFT * 0.25), run_time=0.55)
+        self.wait(1.05)
+        self.play(FadeOut(card, shift=RIGHT * 0.15), run_time=0.45)
+        self.remove(card)
 
     # ───────── 相 3：离域（苯的 π 电子云） ─────────
     def _delocalization(self) -> None:
@@ -776,16 +869,35 @@ class MolecularOrbital(Scene):
             FadeOut(self.arrows_o2),
             FadeOut(self.readout_o2),
             FadeOut(self.note_o2),
+            FadeOut(self.ins_bo),       # V3：键级铭文在进苯段前退场，不留到片尾
+            FadeOut(self.lens),         # V3：π* 放大镜随之退场，不带到苯段
             run_time=0.8,
             rate_func=EASE,
         )
         self.remove(
             self.axis_group, self.ao_group, self.corr_group,
             self.mo_lines, self.mo_labels, self.arrows_o2, self.readout_o2, self.note_o2,
+            self.ins_bo, self.lens,
         )
         self.play(FadeIn(self.benzene), FadeIn(self.benzene_label), run_time=1.1,
                   rate_func=EASE)
-        self.wait(1.8)
+        # V3 尺度穿刺：苯环冲向晶格尺度再回落
+        self.play(
+            *vfx.zoom_through(
+                self,
+                factor=2.2,
+                center=[0.0, 0.42, 0.0],
+                run_time=0.6,
+                peak=0.40,
+                exclude=(self.plaque, self.bar, self.benzene_label),
+            ),
+            run_time=0.6,
+        )
+        self.play(
+            self.benzene.animate.scale(1 / 2.2, about_point=[0.0, 0.42, 0.0]),
+            run_time=0.4,
+        )
+        self.wait(1.0)
 
 
 # ═══════════════════════ 9B · 杂化轨道 ═══════════════════════
@@ -795,11 +907,10 @@ class Hybridization(Scene):
     def construct(self) -> None:
         apply_era(self, "III")
         plaque, bar = build_hud(
-            8,
+            13,
             "1931 · 杂化轨道",
             "Hybrid Orbitals · sp, sp², sp³",
             "III",
-            year_label="1931",
         )
         stardust = make_stardust(n=q(70, 160), seed=7, bg=BG)
         self.add(stardust)
@@ -822,29 +933,44 @@ class Hybridization(Scene):
             plaque, bar, self.ins_sp3, self.symbols, self.formulas, self.angle_labels
         ))
 
+        # V3 结尾重影修复：
+        #   · self.parents / self.parent_labels / self.ins_hyb 已在 _hybrid_columns()
+        #     里淡出并 remove，这里不再传入（否则是"引用场景外对象"的死引用）；
+        #   · FadeOut 会在 clean_up_from_scene 把样式复原（可能瞬间弹回），
+        #     故改用 fade_to_invisible + 兜底 remove，杜绝重影。
         close_to_black(
             self,
-            FadeOut(
-                Group(          # 含 PMobject 点云，混合分组必须用 Group
-                    plaque,
-                    bar,
-                    stardust,
-                    self.parents,
-                    self.parent_labels,
-                    self.clouds,
-                    self.centers,
-                    self.terminals,
-                    self.bonds,
-                    self.symbols,
-                    self.arcs,
-                    self.angle_labels,
-                    self.formulas,
-                    self.sp3_glow,
-                    self.ins_hyb,
-                    self.ins_sp3,
-                )
+            FadeOut(stardust),        # 星尘 / 点云是 PMobject：只有 FadeOut 能改写 rgba
+            FadeOut(self.clouds),
+            *fade_to_invisible(
+                plaque,
+                bar,
+                self.centers,
+                self.terminals,
+                self.bonds,
+                self.symbols,
+                self.arcs,
+                self.angle_labels,
+                self.formulas,
+                self.sp3_glow,
+                self.ins_sp3,
             ),
             run_time=0.9,
+        )
+        self.remove(
+            plaque,
+            bar,
+            stardust,
+            self.clouds,
+            self.centers,
+            self.terminals,
+            self.bonds,
+            self.symbols,
+            self.arcs,
+            self.angle_labels,
+            self.formulas,
+            self.sp3_glow,
+            self.ins_sp3,
         )
 
     # ───────── 相 1：母轨道 s 与 p ─────────
@@ -1018,7 +1144,18 @@ class Hybridization(Scene):
                 d1, d2, HYB_ARC_R, GOLD, span_deg=spec.get("arc_span")
             )
             arc.move_to([x0, HYB_DIAG_Y, 0.0])
-            lab = MathTex(spec["angle_tex"], font_size=24, color=GOLD)
+            if i == 2:
+                # V3：109.5° 改成可滚动数值（DecimalNumber），数值狂飙后定格在 109.5
+                lab = vfx.make_counter(
+                    108.0,
+                    decimals=1,
+                    font_size=24,
+                    color=GOLD,
+                    unit="°",
+                    unit_font_size=15,
+                )
+            else:
+                lab = MathTex(spec["angle_tex"], font_size=24, color=GOLD)
             lab_r = spec.get("label_r", HYB_LABEL_R)
             lab.move_to(
                 [
@@ -1050,15 +1187,25 @@ class Hybridization(Scene):
             run_time=2.4,
             rate_func=EASE,
         )
-        self.wait(2.2)
+        self.wait(1.4)
 
     # ───────── 相 3：键角与分子式（分两步浮现） ─────────
     def _angles(self) -> None:
+        # 弧线：自然错峰 = 1.0 + 0.4 + 0.4 = 1.8（原来 1.3 会把第三条弧截断后跳满）
         self.play(LaggedStart(*[Create(a) for a in self.arcs], lag_ratio=0.4),
-                  run_time=1.3)
-        self.play(LaggedStart(*[FadeIn(a) for a in self.angle_labels], lag_ratio=0.4),
-                  run_time=1.1)
-        self.wait(2.1)
+                  run_time=1.8)
+        # 键角数值：180° / 120° 自然错峰 = 1.0 + 0.4 = 1.4
+        self.play(LaggedStart(*[FadeIn(a) for a in self.angle_labels[:2]], lag_ratio=0.4),
+                  run_time=1.4)
+        # V3：109.5° 数值狂飙（DecimalNumber 滚动，最后定格 109.5）
+        self.add(self.angle_labels[2])
+        self.play(
+            vfx.roll_counter(
+                self.angle_labels[2], 108.0, 109.5, run_time=1.0, scene=self, sound="tick"
+            ),
+            run_time=1.0,
+        )
+        self.wait(1.4)
 
     def _molecules(self) -> None:
         self.play(LaggedStart(*[FadeIn(f) for f in self.formulas], lag_ratio=0.4),
@@ -1076,9 +1223,45 @@ class Hybridization(Scene):
             r"sp^3 \;:\; \theta = \arccos\!\left(-\frac{1}{3}\right)"
             r" \approx 109.5^\circ"
         )
-        self.play(FadeIn(self.sp3_glow), FadeIn(self.ins_sp3), run_time=1.3,
-                  rate_func=EASE)
-        self.wait(3.0)
+        # V3：sp / sp² 两栏点云向 sp³ 坍缩（视觉收束），sp³ 同时亮起脉冲波纹
+        # whoosh 由 collapse 登记
+        keep = [self.clouds[0], self.clouds[1]]
+        centre = np.array([x0, HYB_DIAG_Y, 0.0])
+        cue(self, "ping")     # sp³ 亮起的脉冲波纹
+        self.play(
+            FadeIn(self.sp3_glow),
+            FadeIn(self.ins_sp3),
+            vfx.collapse(keep, center=centre, run_time=0.8, scene=self),
+            vfx.pulse_rings(point=centre, color=GOLD, n=3, r1=1.6, run_time=1.3),
+            run_time=1.3,
+        )
+        # 复原：sp / sp² 两栏回到原位（三栏并列，sp³ 亮起）
+        self.play(
+            *[c.animate.scale(25.0, about_point=centre) for c in keep],
+            run_time=0.6,
+        )
+
+        # V3 历史锚点 + 金句：替换原 3.0s 静止（顶部横带，左右错开）
+        card = history_strip(
+            "1931", "鲍林", "Linus Pauling", "1901 – 1994", "帕萨迪纳", era="III"
+        )
+        quote = quote_strip(
+            "杂化：数学为化学键找到了形状",
+            "hybridization — geometry from linear algebra",
+        )
+        cue(self, "chime")
+        self.play(
+            FadeIn(card, shift=LEFT * 0.25),
+            FadeIn(quote, shift=DOWN * 0.12),
+            run_time=0.55,
+        )
+        self.wait(1.05)
+        self.play(
+            FadeOut(card, shift=RIGHT * 0.15),
+            FadeOut(quote, shift=UP * 0.10),
+            run_time=0.45,
+        )
+        self.remove(card, quote)
 
 
 # ─────────────────────── 模块自检入口 ───────────────────────

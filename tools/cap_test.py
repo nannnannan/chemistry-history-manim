@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-FFMPEG = ROOT / ".venv" / "Scripts" / "ffmpeg.exe"
+from ffmpeg_path import FFMPEG  # 跨平台解析（CHEM_FFMPEG → .venv → PATH）
 OUT = ROOT / "output" / "check"
 SRC = ROOT / "media" / "act5_rutherford" / "videos" / "act5_rutherford" / "1080p60" / "RutherfordScattering.mp4"
 

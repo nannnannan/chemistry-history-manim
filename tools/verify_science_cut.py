@@ -13,12 +13,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FFMPEG = ROOT / ".venv" / "Scripts" / "ffmpeg.exe"
-FILM = ROOT / "output" / "beauty_of_chemistry_science_v2_1080p60.mp4"
-CHECK = ROOT / "output" / "check"
-
+from ffmpeg_path import FFMPEG  # 跨平台解析（CHEM_FFMPEG → .venv → PATH）
 sys.path.insert(0, str(ROOT / "tools"))
-from make_science_cut import PARTS, TRIM_MAP, build_captions, build_plan  # noqa: E402
+import v3_config as C  # noqa: E402
+from make_science_cut import build_captions, build_plan, resolve_part_media  # noqa: E402
+
+FILM = C.OUT
+CHECK = C.BUILD / "check"
+PARTS = C.PARTS
+TRIM_MAP = C.TRIM_MAP
 
 
 def probe(path: Path) -> str:
@@ -44,7 +47,7 @@ def main() -> None:
     for part in PARTS:
         if not part["acts"]:
             continue
-        grid = json.loads((ROOT / part["grid"]).read_text(encoding="utf-8"))
+        grid = json.loads(resolve_part_media(part)[1].read_text(encoding="utf-8"))
         plan = build_plan(part, grid, trim_map)
         print(f"\n== [{part['name']}] 高光卡点抽帧 ==")
         for p in plan:
@@ -61,7 +64,7 @@ def main() -> None:
         offset += plan[-1]["end"] - plan[0]["start"]
 
     print("\n联系表：")
-    subprocess.run([str(ROOT / ".venv" / "Scripts" / "python.exe"), str(ROOT / "tools" / "contact_sheet.py"),
+    subprocess.run([sys.executable, str(ROOT / "tools" / "contact_sheet.py"),
                     str(FILM), str(CHECK / "v2_sheet.png"), "6", "4", "480"], check=True)
 
 

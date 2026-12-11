@@ -5,7 +5,7 @@ act8_bonds.py — Act 8 · 终幕：电子云交叠、化学键与量子几何�
   8A MorseBond         [2D Scene]        氢 1s 电子云交叠 + 真实 Morse 势能曲线联动
                                         → 相长叠加成键（落入 R_e 势阱）→ 反键相消（核间节面）
   8B TetrahedralFinale [3D ThreeDScene]  碳原子真实 sp³ 正四面体（109.5°）
-                                        → 金色“火之正四面体”古希腊猜想呼应 → 金刚石型晶格星阵
+                                        → 金色"火之正四面体"古希腊猜想呼应 → 金刚石型晶格星阵
 
 物理来源：
   * 电子云密度：physics.h2_atomic_density（远距离未相互作用极限）/ physics.h2_density(sign=+1 成键,
@@ -14,19 +14,29 @@ act8_bonds.py — Act 8 · 终幕：电子云交叠、化学键与量子几何�
     V*(R) = D_e·e^(−a(R−R_e))（始终排斥、无低谷），参数同样取自 physics.H2_MORSE
   * 键角：θ = arccos(−1/3) ≈ 109.47°（正四面体精确值）
 
-Soundtrack Cue（配乐情绪与节拍建议）
+V3 改动摘要（2026-12-10）：
+  · HUD：8A → act_index 12（1929 普林斯顿 MORSE），8B → act_index 14（1931 帕萨迪纳 sp³ CARBON）。
+  · 铭文：font_size 下调，高度 ≤ 0.36。
+  · 特效：历史锚点卡、冲突印章 + 碎裂、局部放大镜 + 数值滚动、尺度穿刺、终章卡。
+  · 版面：Morse 曲线短程排斥壁裁掉（不再冲出画面顶缘）；"R / Å" 轴标题上移；
+          sp³ 铭文降号；星尘范围收到 y ≥ -2.55。
+  · Bug：收尾不再把已淡出的成员塞进退场组（避免旧对象在最后 1 秒闪现）。
+
+────────────────────────────────────────────────────────────────────────
+Soundtrack Cue（配乐情绪与节拍建议 · 已按 V3 时间轴校准）
+────────────────────────────────────────────────────────────────────────
   器乐   ：大提琴持续长音 + 温热合成器铺底 + 极轻玻璃高频（相长叠加时加入琶音）；
             反键段撤掉高频，只留低频与不安的半音摩擦音。
   情绪弧线：①「两团孤立的雾」双原子分开 → ②「靠拢」Morse 曲线下滑、低音脉冲如心跳
             → ③「成键」在势阱底部一记暖钢琴和弦（= 4.75 eV 键能释放）
             → ④「反键」节拍抽空，只剩一条上扬的排斥曲线 → ⑤「升维」弦乐齐奏推开至 3D 终章。
-  节拍建议：低音脉冲与核间距 R 的动画同步（约每 1.2 秒一次）；成键和弦精确落在 R = 0.74 Å
-            势阱底点那一帧；反键段的高频撤除与核间节面出现同步。
-  卡点预估（8A 按实测 52.2 s 时间轴）：成键落点 R = 0.74 Å ≈ 00:22，
-            反键核间节面 ≈ 00:30，ψ₋ 铭文 ≈ 00:42，终帧凝视 00:46–00:51。
-  8B（实测 49.1 s）：sp³ 正四面体成形 ≈ 00:10，金色“火之正四面体”古希腊呼应 ≈ 00:15，
-            分子 → 链（拉远）≈ 00:27，晶格星阵铺开（终章高潮）≈ 00:33，
-            片尾环绕凝视 00:39–00:45 后落黑。
+  卡点预估（8A，V3 实际 51.7 s 时间轴）：莫尔斯历史锚点 ≈ 00:10，成键落点 R = 0.74 Å ≈ 00:21，
+            势阱放大镜 + 4.75 eV 数值狂飙 ≈ 00:23，反键切换 + 朱红印章 + 碎裂 ≈ 00:30，
+            ψ₋ 铭文 ≈ 00:43，尺度穿刺交棒 ≈ 00:50，收尾光爆 ≈ 00:52。
+  8B（V3 实际 50.0 s）：sp³ 正四面体成形 ≈ 00:09，键角放大镜 + 109.47° 数值狂飙 ≈ 00:13，
+            金色"火之正四面体"古希腊呼应 ≈ 00:19，柏拉图印章 + 线框碎裂 ≈ 00:21，
+            sp³ 实测公式 ≈ 00:25，分子 → 链（拉远）≈ 00:32，晶格星阵铺开（终章高潮）≈ 00:37，
+            星海穿刺 ≈ 00:41，终章卡 ≈ 00:47，片尾落幕 ≈ 00:49。
 """
 
 from __future__ import annotations
@@ -40,10 +50,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 from manim import (
     DOWN,
+    LEFT,
     ORIGIN,
     PI,
+    RIGHT,
+    Rectangle,
     Axes,
+    Circle,
     Create,
+    DashedLine,
     DashedVMobject,
     Dot3D,
     FadeIn,
@@ -61,13 +76,18 @@ from manim import (
 )
 
 import physics
+import vfx
 from common import (
     EASE,
     DensityField,
     apply_era,
     build_hud,
+    camera_axes,
+    clear_updaters_recursive,
     close_to_black,
+    cue,
     en_text,
+    fade_to_invisible,
     fit_cloud_to_frame,
     inscription,
     lock_hud,
@@ -80,6 +100,21 @@ from common import (
     open_from_black,
     q,
     safe_report,
+)
+from vfx import (
+    STAMP_AMBER,
+    STAMP_RED,
+    card_in,
+    chapter_card,
+    debris,
+    history_card,
+    make_counter,
+    make_lens,
+    make_stamp,
+    roll_counter,
+    shatter,
+    stamp_slam,
+    zoom_through,
 )
 
 BG = "#04060D"
@@ -99,9 +134,10 @@ ANG_PER_UNIT = 0.90          # 场景单位 / 埃
 R_FAR = 3.40                 # 初始核间距（Å）
 R_E = float(physics.H2_MORSE["Re"])   # 0.74 Å
 R_ANTI_END = 2.40            # 反键段拉开到的核间距
+R_CURVE_START = 0.25         # Morse 曲线绘制起点：更小的 R 对应 V>8 eV 的排斥壁会冲出画面顶缘
 
-AX_CENTER = np.array([4.00, 0.10, 0.0])
-AX_XLEN, AX_YLEN = 4.30, 4.30
+AX_CENTER = np.array([4.00, 0.22, 0.0])
+AX_XLEN, AX_YLEN = 4.30, 4.00
 R_AX_MAX = 4.5
 V_AX_MIN, V_AX_MAX = -6.0, 8.0
 
@@ -112,6 +148,10 @@ TET_DIRS = np.array(
 )
 TET_DIRS = TET_DIRS / np.linalg.norm(TET_DIRS, axis=1, keepdims=True)
 TET_ANGLE = float(np.arccos(-1.0 / 3.0))   # 109.47°
+
+# HUD 底栏读数位置（ACT_META）
+ACT_INDEX_MORSE = 12         # 1929 · 普林斯顿 · MORSE
+ACT_INDEX_CARBON = 14        # 1931 · 帕萨迪纳 · sp³ CARBON
 
 
 def smoothstep(t: float) -> float:
@@ -193,18 +233,19 @@ def diamond_bonds(sites: np.ndarray, a: float) -> list:
     return out
 
 
-# ═════════════════════════ 8A · MorseBond（2D） ═════════════════════════
+# ═════════════════════════════ 8A · MorseBond（2D） ═════════════════════════
 class MorseBond(Scene):
     """氢 1s 电子云交叠 → 真实 Morse 势能曲线 → 成键 / 反键对比。"""
 
     def construct(self) -> None:
         apply_era(self, "III")
-        plaque, bar = build_hud(
-            8,
+        self.plaque, self.bar = build_hud(
+            ACT_INDEX_MORSE,
             "1927–Present · 化学键与量子几何",
             "Quantum Bonds & Molecular Universe",
             "III",
         )
+        plaque, bar = self.plaque, self.bar
         open_from_black(self, FadeIn(plaque, shift=DOWN * 0.12), FadeIn(bar), run_time=0.8)
 
         self.R = ValueTracker(R_FAR)
@@ -212,29 +253,30 @@ class MorseBond(Scene):
 
         self._build_cloud()
         self._build_axes()
+        self._history_card()
         self._approach()
         self._antibond()
+        self._handoff()
 
         print("SAFE:", safe_report(plaque, bar, self.ins_bond))
-        close_to_black(
-            self,
-            FadeOut(
-                Group(          # DensityField 是 ImageMobject，必须用 Group 混合分组
-                    plaque,
-                    bar,
-                    self.field,
-                    self.nuclei,
-                    self.bond_axis,
-                    self.mid_glow,
-                    self.axes_group,
-                    self.dot,
-                    self.drop,
-                    self.re_group,
-                    self.ins_bond,
-                )
-            ),
-            run_time=0.9,
-        )
+        # 读数面板的 DecimalNumber 会在每次 set_value 时重建子对象（家族长度变化），
+        # 必须在收尾前停掉 updater 并作为「淡出」对象，否则 close_to_black 的
+        # 缩放穿刺会对它做 Transform，导致 "zip() argument 2 is longer than argument 1"。
+        clear_updaters_recursive(self.counters)
+        live = [
+            plaque,
+            bar,
+            self.field,
+            self.nuclei,
+            self.bond_axis,
+            self.axes_group,
+            self.dot,
+            self.drop,
+            self.re_group,
+            self.counters,
+        ]
+        close_to_black(self, *fade_to_invisible(*live), run_time=0.9)
+        self.remove(*live)
 
     # ───────── 电子云场 ─────────
     def _build_cloud(self) -> None:
@@ -336,9 +378,10 @@ class MorseBond(Scene):
         ytitle = en_text("V / eV", font_size=15, color="#B9C7D8")
         ytitle.move_to([AX_CENTER[0] - AX_XLEN / 2, AX_CENTER[1] + AX_YLEN / 2 + 0.20, 0.0])
 
+        # 短程排斥壁（R < 0.25 Å 对应 V > 7 eV）不再绘制，避免曲线冲出画面顶缘
         self.bond_curve = axes.plot(
             lambda r: float(physics.morse_potential(r)),
-            x_range=[0.0, R_AX_MAX],
+            x_range=[R_CURVE_START, R_AX_MAX],
             color=ACCENT,
             stroke_width=3.0,
         )
@@ -394,8 +437,33 @@ class MorseBond(Scene):
             self.dot, self.drop, self.re_group,
         )
 
+        # ── 实时读数：R / V / D_e / R_e ────────────────────────────────
+        self.c_R = make_counter(R_FAR, decimals=2, font_size=22, color="#E8F1FF", unit="Å")
+        self.c_V = make_counter(
+            float(physics.morse_potential(R_FAR)), decimals=2, font_size=22, color="#E8F1FF", unit="eV"
+        )
+        self.c_De = make_counter(0.0, decimals=2, font_size=22, color=STAMP_AMBER, unit="eV")
+        self.c_Re = make_counter(0.0, decimals=2, font_size=22, color=STAMP_AMBER, unit="Å")
+
+        def _r_upd(m):
+            m.set_value(float(self.R.get_value()))
+
+        def _v_upd(m):
+            R = float(self.R.get_value())
+            w = float(self.anti_w.get_value())
+            m.set_value((1.0 - w) * float(physics.morse_potential(R)) + w * float(anti_potential(R)))
+
+        self.c_R.num.add_updater(_r_upd)
+        self.c_V.num.add_updater(_v_upd)
+        self.counters = VGroup(self.c_R, self.c_V, self.c_De, self.c_Re).arrange(
+            RIGHT, buff=0.30
+        )
+        self.counters.align_to(np.array([-6.30, 0.0, 0.0]), LEFT)
+        self.counters.set_y(2.70)
+
         self.play(
             Create(axes), FadeIn(xlabels), FadeIn(ylabels), FadeIn(xtitle), FadeIn(ytitle),
+            FadeIn(self.counters),
             run_time=1.6,
         )
         self.play(
@@ -404,53 +472,126 @@ class MorseBond(Scene):
         )
         self.wait(2.2)
 
+    # ───────── 历史锚点：1929 · 普林斯顿 · 莫尔斯 ─────────
+    def _history_card(self) -> None:
+        card = history_card(
+            "1929", "莫尔斯", "Philip M. Morse", "1903 – 1985", "普林斯顿", era="III"
+        )
+        card.move_to([-4.30, -1.25, 0.0])
+        self.play(card_in(card), run_time=0.5)
+        self.wait(1.2)
+        self.play(*fade_to_invisible(card), run_time=0.45)
+        self.remove(*card.get_family())
+
     # ───────── 成键：靠近并落入势阱 ─────────
     def _approach(self) -> None:
         self.play(self.R.animate.set_value(R_E), run_time=8.5, rate_func=EASE)
-        self.wait(2.4)
+        cue(self, "sub", dt=0.0)   # 成键落点：R = 0.74 Å 势阱底
+        self.wait(1.6)
 
         self.ins_bond = inscription(
-            r"V(R) = D_e\left(1 - e^{-a(R-R_e)}\right)^2 - D_e"
+            r"V(R) = D_e\left(1 - e^{-a(R-R_e)}\right)^2 - D_e", font_size=17
         )
-        self.play(FadeIn(self.ins_bond), FadeIn(self.mid_glow), run_time=1.2)
+
+        # 势阱底局部放大镜（曲线片段 → 圆内放大副本）
+        r_snip = np.linspace(0.45, 1.05, 60)
+        v_snip = physics.morse_potential(r_snip)
+        c2p = self.axes.c2p(r_snip, v_snip)
+        snip = VMobject(color=ACCENT, stroke_width=3.0)
+        snip.set_points_smoothly(
+            np.column_stack([c2p[0], c2p[1], np.zeros_like(r_snip)])
+        )
+        snip.scale(0.45)
+        snip.move_to([2.56, -1.42, 0.0])
+        self.lens = make_lens(snip, center=[5.25, 0.75, 0.0], radius=0.60, scale=2.6, connect=True)
+
+        self.play(
+            FadeIn(self.lens),
+            FadeIn(self.ins_bond),
+            FadeIn(self.mid_glow),
+            roll_counter(self.c_De, 0.0, float(physics.H2_MORSE["De"]), run_time=1.2, scene=self),
+            roll_counter(self.c_Re, 0.0, float(physics.H2_MORSE["Re"]), run_time=1.2, scene=self),
+            run_time=1.2,
+        )
 
         def pulse(m, dt):
             t = 0.5 + 0.5 * math.sin(self.time * 2.4)
             m.set_opacity(0.35 + 0.45 * t)
 
         self.mid_glow.add_updater(pulse)
-        self.wait(3.0)
+        self.wait(2.6)
         self.mid_glow.clear_updaters()
         self.play(self.mid_glow.animate.set_opacity(0.85), run_time=0.9)
-        self.wait(2.0)
+        self.wait(1.6)
 
     # ───────── 反键：相消、节面与排斥势能 ─────────
     def _antibond(self) -> None:
+        stamp = make_stamp("相消干涉", "ANTIBONDING", color=STAMP_RED, font_size=28)
+        stamp.move_to([-1.75, -1.25, 0.0])
+
         self.play(
             self.anti_w.animate.set_value(1.0),
             self.bond_curve.animate.set_stroke(opacity=0.45),
             FadeOut(self.mid_glow),
+            FadeOut(self.lens),
             run_time=1.6,
             rate_func=EASE,
         )
-        self.play(self.anti_curve.animate.set_stroke(opacity=1.0), run_time=1.4)
-        self.wait(1.6)
+        cue(self, "boom", dt=0.0)   # 成键态塌成反键态：冲击
+        self.remove(self.mid_glow, self.lens)
 
-        self.play(self.R.animate.set_value(R_ANTI_END), run_time=6.5, rate_func=EASE)
-        self.wait(2.2)
+        self.add(stamp)
+        self.play(
+            stamp_slam(self, stamp, run_time=0.55, shake=0.05),
+            debris(
+                point=[FIELD_CX, FIELD_CY, 0.0],
+                n=26,
+                color=MAGENTA,
+                run_time=0.9,
+                scene=self,
+                sound="crack",
+            ),
+            run_time=0.9,
+        )
+        self.play(self.anti_curve.animate.set_stroke(opacity=1.0), run_time=1.4)
+        self.wait(1.2)
+
+        self.play(
+            self.R.animate.set_value(R_ANTI_END),
+            *fade_to_invisible(stamp),
+            run_time=6.5,
+            rate_func=EASE,
+        )
+        self.remove(stamp)
+        self.wait(1.6)
 
         self.ins_anti = inscription(r"\psi_- = \psi_A - \psi_B")
         self.play(FadeOut(self.ins_bond), FadeIn(self.ins_anti), run_time=1.1)
-        self.wait(2.8)
+        self.remove(self.ins_bond)
+        self.wait(2.0)
 
         # 终帧凝视：成键势阱与反键排斥曲线同框
         self.play(self.bond_curve.animate.set_stroke(opacity=1.0), run_time=1.0)
-        self.wait(2.6)
+        self.wait(2.0)
         self.play(FadeOut(self.ins_anti), run_time=0.7)
-        self.wait(1.4)
+        self.remove(self.ins_anti)
+        self.wait(1.0)
+
+    # ───────── 尺度穿刺交棒：分子 → 固体 ─────────
+    def _handoff(self) -> None:
+        self.play(
+            *zoom_through(
+                self,
+                center=np.array([FIELD_CX, FIELD_CY, 0.0]),
+                factor=1.9,
+                run_time=0.8,
+                exclude=(self.plaque, self.bar, self.counters),
+            ),
+            run_time=0.8,
+        )
 
 
-# ═════════════════════════ 8B · TetrahedralFinale（3D） ═════════════════════════
+# ═════════════════════════════ 8B · TetrahedralFinale（3D） ═════════════════════
 class TetrahedralFinale(ThreeDScene):
     """碳原子 sp³ 正四面体 → 古希腊“火之正四面体”呼应 → 金刚石型晶格星阵。"""
 
@@ -458,21 +599,23 @@ class TetrahedralFinale(ThreeDScene):
         apply_era(self, "III")
         self.set_camera_orientation(phi=66 * PI / 180, theta=-38 * PI / 180)
 
-        plaque, bar = build_hud(
-            8,
+        self.plaque, self.bar = build_hud(
+            ACT_INDEX_CARBON,
             "1927–Present · 化学键与量子几何",
             "Quantum Bonds & Molecular Universe",
             "III",
         )
+        plaque, bar = self.plaque, self.bar
         stardust = make_stardust(
-            n=q(130, 300), seed=7, bg=BG, color="#8FA3B8", y_range=(-2.75, 2.75)
+            n=q(130, 300), seed=7, bg=BG, color="#8FA3B8", y_range=(-2.55, 2.55)
         )
         # 开场即在场的 HUD：标牌 / 时间条 / 星尘
         lock_hud(self, plaque, bar, stardust)
 
         # 延后出现的元素：只登记固定在镜头平面，不加入场景
         self.ins = inscription(
-            r"sp^3\;:\;\theta = \arccos\!\left(-\frac{1}{3}\right) \approx 109.5^\circ"
+            r"sp^3\;:\;\theta = \arccos\!\left(-\frac{1}{3}\right) \approx 109.5^\circ",
+            font_size=14,
         )
         self.angle_label = MathTex(r"109.5^\circ", font_size=26, color=GOLD)
         lock_only(self, self.ins, self.angle_label)
@@ -489,28 +632,22 @@ class TetrahedralFinale(ThreeDScene):
         self._build_methane()
         self._greek_echo()
         self._lattice()
+        self._finale()
 
         print("SAFE:", safe_report(plaque, bar, self.ins, self.angle_label))
-        close_to_black(
-            self,
-            FadeOut(
-                Group(           # 含 PMobject 点云，混合分组必须用 Group
-                    plaque,
-                    bar,
-                    stardust,
-                    self.c_atom,
-                    self.h_atoms,
-                    self.bonds,
-                    self.arc,
-                    self.angle_label,
-                    self.ins,
-                    self.tetra,
-                    self.lattice_cloud,
-                    self.lattice_bonds,
-                )
-            ),
-            run_time=1.0,
-        )
+        live = [
+            plaque,
+            bar,
+            stardust,
+            self.c_atom,
+            self.lattice_cloud,
+            self.lattice_bonds,
+            self.ins,
+        ]
+        close_to_black(self, *fade_to_invisible(*live), run_time=1.0)
+        self.remove(*live)
+        self.remove(*self.chapter_card.get_family())
+        self.remove_fixed_in_frame_mobjects(self.chapter_card)
 
     # ───────── 真实 sp³ 正四面体 ─────────
     def _build_methane(self) -> None:
@@ -558,6 +695,29 @@ class TetrahedralFinale(ThreeDScene):
         self.angle_label.add_updater(angle_updater)
         self.angle_label.move_to([1.2, 1.0, 0.0])
 
+        # 键角放大镜：2D 示意（两条键 + 弧）+ 109.47° 数值狂飙
+        self.sch = VGroup(
+            Line([0, 0, 0], [1.0, 0, 0], color=ACCENT, stroke_width=3.0),
+            Line(
+                [0, 0, 0],
+                [math.cos(ang), math.sin(ang), 0.0],
+                color=ACCENT,
+                stroke_width=3.0,
+            ),
+        )
+        self.sch.scale(0.42)
+        self.sch.move_to([-2.60, -2.05, 0.0])
+        lock_only(self, self.sch)
+        self.lens = make_lens(
+            self.sch, center=[-4.30, -1.15, 0.0], radius=0.85, scale=2.6, connect=True
+        )
+        lock_only(self, self.lens)
+        self.ang_counter = make_counter(
+            90.0, decimals=2, font_size=24, color=GOLD, unit="°", unit_font_size=16
+        )
+        self.ang_counter.move_to([-4.30, -2.30, 0.0])
+        lock_only(self, self.ang_counter)
+
         # 相机推近：碳原子在推近中浮现（镜头平面上的 HUD 不受影响）
         self.move_camera(
             phi=66 * PI / 180,
@@ -567,21 +727,69 @@ class TetrahedralFinale(ThreeDScene):
             run_time=2.6,
             rate_func=EASE,
         )
+        cue(self, "boom", dt=0.0)   # 碳原子在推近中浮现：成键时刻
         self.wait(2.4)
         self.play(LaggedStart(*[Create(b) for b in self.bonds], lag_ratio=0.25), run_time=1.8)
         self.play(FadeIn(self.h_atoms), run_time=0.9)
         self.wait(3.4)
-        self.play(Create(self.arc), FadeIn(self.angle_label), run_time=1.2)
-        self.wait(3.6)
+        self.play(
+            Create(self.arc),
+            FadeIn(self.angle_label),
+            FadeIn(self.lens),
+            FadeIn(self.ang_counter),
+            run_time=1.2,
+        )
+        # 数值狂飙单独成拍：DecimalNumber 重建子对象会改变结构，不能与 FadeIn 同拍
+        self.play(
+            roll_counter(
+                self.ang_counter, 90.0, math.degrees(ang), run_time=1.0, scene=self, sound="roll"
+            ),
+            run_time=1.0,
+        )
+        # 键角注解只服务甲烷段：放大镜 / 读数 / 示意在此收掉
+        self.play(
+            *fade_to_invisible(self.lens, self.ang_counter, self.sch),
+            run_time=0.5,
+        )
+        self.remove(self.lens, self.ang_counter, self.sch)
+        self.remove_fixed_in_frame_mobjects(self.lens, self.ang_counter, self.sch)
+        self.wait(2.9)
 
     # ───────── 古希腊猜想的“火之正四面体”呼应 ─────────
     def _greek_echo(self) -> None:
         self.begin_ambient_camera_rotation(rate=0.14)
-        self.play(FadeIn(self.tetra), run_time=2.0)
-        self.wait(4.2)
-        self.play(FadeOut(self.tetra), run_time=1.6)
+        self.play(FadeIn(self.tetra), run_time=1.2)
+        self.wait(1.2)
+
+        stamp = make_stamp(
+            "柏拉图猜想", "PLATO'S TETRAHEDRON", color=STAMP_AMBER, font_size=28
+        )
+        stamp.move_to([-3.30, 1.55, 0.0])
+        lock_only(self, stamp)
+        self.add(stamp)
+
+        self.play(
+            stamp_slam(self, stamp, run_time=0.55, shake=0.0, rings=False),
+            shatter(
+                self.tetra,
+                center=ORIGIN,
+                run_time=1.1,
+                spread=1.15,
+                spin=1.8,
+                seed=11,
+                scene=self,
+                sound="crack",
+            ),
+            run_time=1.2,
+        )
+        self.remove(self.tetra)
+        self.wait(3.0)
+
         self.play(FadeIn(self.ins), run_time=1.2)
-        self.wait(3.4)
+        # 「柏拉图猜想」印章到此让位给实测公式
+        self.play(*fade_to_invisible(stamp), run_time=0.5)
+        self.remove(stamp)
+        self.wait(2.5)
 
     # ───────── 晶格几何（用 zoom=1.0 的相机拟合，保证投影后不压到底部公式） ─────────
     def _prepare_lattice(self) -> None:
@@ -653,7 +861,8 @@ class TetrahedralFinale(ThreeDScene):
             run_time=3.4,
             rate_func=EASE,
         )
-        self.wait(2.6)
+        self.remove(self.h_atoms, self.bonds, self.arc, self.angle_label)
+        self.wait(2.2)
 
         # 第二层：完整金刚石型晶格
         self.move_camera(
@@ -668,11 +877,45 @@ class TetrahedralFinale(ThreeDScene):
             rate_func=EASE,
         )
         self.remove(self.chain_cloud, self.chain_bonds)
-        self.wait(3.0)
+        self.wait(2.6)
+
+    # ───────── 终章：晶格 → 星海 → 终章卡 ─────────
+    def _finale(self) -> None:
+        # 尺度穿刺：晶格与星尘一起冲向观众（标牌 / 底栏保持不动）
+        self.play(
+            *zoom_through(
+                self,
+                center=ORIGIN,
+                factor=3.0,
+                run_time=0.9,
+                exclude=(self.plaque, self.bar, self.ins, self.lens, self.ang_counter),
+            ),
+            run_time=0.9,
+        )
         self.begin_ambient_camera_rotation(rate=0.10)
-        self.wait(4.4)
+        self.wait(4.0)
         self.stop_ambient_camera_rotation()
-        self.wait(2.0)
+        self.wait(1.8)
+
+        self.chapter_card = chapter_card("终章", "万物创造", "PRESENT", era="IV")
+        self.chapter_card.move_to([0.0, 0.40, 0.0])
+        # 底板：终章卡落在被穿刺放大的晶格辉光上，需要压暗底色才读得清
+        self.card_plate = Rectangle(
+            width=float(self.chapter_card.width) + 0.9,
+            height=float(self.chapter_card.height) + 0.7,
+            fill_color="#04060D",
+            fill_opacity=0.74,
+            stroke_width=0,
+        )
+        self.card_plate.move_to(self.chapter_card.get_center())
+        self.card_plate.set_z_index(34)
+        lock_only(self, self.card_plate, self.chapter_card)
+        self.play(
+            FadeIn(self.card_plate),
+            card_in(self.chapter_card),
+            run_time=0.6,
+        )
+        self.wait(1.5)
 
 
 # ─────────────────────── 模块自检入口 ───────────────────────

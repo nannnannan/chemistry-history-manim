@@ -41,6 +41,7 @@ from manim import (
     PI,
     RIGHT,
     UP,
+    AnimationGroup,
     Circle,
     Create,
     FadeIn,
@@ -53,6 +54,7 @@ from manim import (
     Succession,
     VGroup,
     linear,
+    rate_functions,
 )
 
 from common import (
@@ -64,10 +66,27 @@ from common import (
     chem,
     chem_inscription,
     close_to_black,
+    cue,
     inscription,
     mix_colors,
     open_from_black,
     safe_report,
+)
+from vfx import (
+    PURE_WHITE,
+    STAMP_AMBER,
+    STAMP_RED,
+    card_in,
+    history_card,
+    make_counter,
+    make_lens,
+    make_shards_disc,
+    make_stamp,
+    pulse_rings,
+    quote_card,
+    roll_counter,
+    shatter,
+    zoom_through,
 )
 
 # ───────────────────────────── 时代色板（Era II） ─────────────────────────────
@@ -228,7 +247,7 @@ class SolidAtoms(Scene):
             ("H", np.array([4.90, -0.26, 0.0])),
             ("O", np.array([5.38, -0.42, 0.0])),
         ]
-        edge_x = 6.40
+        edge_x = 6.30
         edge_y = [0.60, 0.28, -0.04, -0.36, -0.68, -1.00]
         starts = [np.array([edge_x, y, 0.0]) for y in edge_y]
         products = VGroup()
@@ -262,38 +281,155 @@ class SolidAtoms(Scene):
             run_time=1.5,
             rate_func=EASE,
         )
-        self.wait(2.4)
+        self.wait(2.0)
 
-        # --- 核心揭示：质量守恒等式 ---
+        # --- 核心揭示：质量守恒等式 + 局部放大镜 + 相对质量滚动 ---
         ins_a = inscription(
             r"\sum m_{\text{reactants}} = \sum m_{\text{products}}",
-            font_size=30,
+            font_size=26,
         )
-        self.play(FadeIn(ins_a), run_time=1.0, rate_func=EASE)
-        self.wait(3.0)
+        lens_mass = make_lens(
+            products[2],
+            center=[4.75, 1.75, 0.0],
+            radius=0.85,
+            scale=3.0,
+            color=STEEL,
+            connect=False,
+        )
+        mass_counter = make_counter(36.03, decimals=2, font_size=30, unit="u")
+        mass_counter.move_to([0.55, 1.75, 0.0])
+        # 注意：DecimalNumber.set_value 会重建数字的子物体（family 长度变化），
+        # 因此读数的淡入必须先于滚动单独完成，不能与 roll_counter 同帧插值。
+        self.play(
+            FadeIn(ins_a),
+            FadeIn(mass_counter, run_time=0.6),
+            run_time=1.0,
+            rate_func=EASE,
+        )  # → 11.7
+        self.play(
+            FadeIn(lens_mass, run_time=0.6),
+            roll_counter(
+                mass_counter,
+                0.0,
+                36.03,
+                run_time=1.1,
+                scene=self,
+                sound="blip",
+            ),
+            run_time=1.3,
+        )  # → 13.0
+        self.wait(1.2)  # → 14.2
 
-        # ══════════════ 清场 → 年代推进到 1811 ══════════════
+        # ══════════════ 清场 → 旧观念崩塌 → 年代推进到 1811 ══════════════
+        stamp_old = make_stamp("四元素崩塌", color=STAMP_RED, font_size=32)
+        stamp_old.move_to([0.0, 1.75, 0.0])
+        ring_old = pulse_rings(
+            [0.0, 1.75, 0.0],
+            color=STAMP_RED,
+            n=2,
+            r0=0.12,
+            r1=1.05,
+            stroke=2.8,
+            run_time=0.8,
+        )
+        shards_old = make_shards_disc(
+            center=[0.0, 1.55, 0.0],
+            radius=1.00,
+            rings=3,
+            sectors=9,
+            color=STEEL,
+            fill_opacity=0.16,
+            stroke_width=1.4,
+        )
+        cue(self, "stamp", dt=0.0)
         self.play(
             FadeOut(VGroup(balance, reactants, products, bonds)),
             FadeOut(ins_a),
-            run_time=1.4,
-            rate_func=EASE,
+            FadeOut(lens_mass),
+            FadeOut(mass_counter),
+            AnimationGroup(
+                FadeIn(
+                    stamp_old,
+                    scale=0.45,
+                    run_time=0.45,
+                    rate_func=rate_functions.ease_out_back,
+                ),
+                ring_old,
+            ),
+            run_time=1.2,
+        )  # → 15.4
+        self.play(
+            shatter(
+                shards_old,
+                center=[0.0, 1.55, 0.0],
+                spread=1.1,
+                spin=1.6,
+                scene=self,
+                sound="crack",
+            ),
+            FadeOut(stamp_old, run_time=0.5),
+            run_time=0.9,
+        )  # → 16.3
+        stamp_new = make_stamp("质量守恒", color=STAMP_AMBER, font_size=32)
+        stamp_new.move_to([0.0, 1.75, 0.0])
+        ring_new = pulse_rings(
+            [0.0, 1.75, 0.0],
+            color=STAMP_AMBER,
+            n=2,
+            r0=0.12,
+            r1=1.05,
+            stroke=2.8,
+            run_time=0.8,
         )
-        self.play(*bar.transition_to(2, label="1811"), run_time=1.0, rate_func=EASE)
-        self.wait(0.4)
+        cue(self, "chime", dt=0.0)
+        self.play(
+            AnimationGroup(
+                FadeIn(
+                    stamp_new,
+                    scale=0.45,
+                    run_time=0.45,
+                    rate_func=rate_functions.ease_out_back,
+                ),
+                ring_new,
+            ),
+            run_time=0.8,
+        )  # → 17.1
+        card_dalton = history_card(
+            "1811",
+            "道尔顿",
+            "John Dalton",
+            "1766 – 1844",
+            "曼彻斯特",
+            era="II",
+            big_size=58,
+        )
+        # 历史锚点放在画面右侧：中央留给实心原子球，避免文字与图形重叠
+        card_dalton.move_to([3.55, 0.85, 0.0])
+        self.play(
+            *bar.transition_to(2, label="1811"),
+            card_in(card_dalton),
+            run_time=1.3,
+        )  # → 18.4
 
         # ══════════════ B 段：实心台球原子 · 原子与分子 ══════════════
         # 大球：道尔顿的实心原子（高光缓慢环绕），先居中出现
         big_center = ORIGIN.copy()
         big_ball = _sphere("O", big_center).scale(0.85 / ATOM_RADIUS["O"])
         big_hl = self._make_highlight(big_center, 0.85)
-        self.play(FadeIn(big_ball), FadeIn(big_hl), run_time=0.9, rate_func=EASE)
+        self.play(
+            FadeIn(big_ball),
+            FadeIn(big_hl),
+            FadeOut(card_dalton),
+            FadeOut(stamp_new),
+            run_time=0.9,
+            rate_func=EASE,
+        )  # → 19.3
         self.play(
             Rotate(big_hl, angle=2 * PI, about_point=big_center),
             run_time=2.2,
             rate_func=linear,
-        )
-        self.wait(0.4)
+        )  # → 21.5
+        self.wait(0.4)  # → 21.9
 
         # 三种分子的几何（H2O / CO / CO2），严格整数比
         b_o, b_h1, b_h2 = _water_geometry(-3.60, 0.30)
@@ -308,11 +444,11 @@ class SolidAtoms(Scene):
         incoming = [
             ("H", b_h1, np.array([-6.40, 1.30, 0.0])),
             ("H", b_h2, np.array([-6.40, 0.20, 0.0])),
-            ("C", co_c, np.array([-1.40, -2.35, 0.0])),
-            ("O", co_o, np.array([1.40, -2.35, 0.0])),
+            ("C", co_c, np.array([-1.40, -2.20, 0.0])),
+            ("O", co_o, np.array([1.40, -2.20, 0.0])),
             ("C", co2_c, np.array([3.60, 2.35, 0.0])),
-            ("O", co2_o1, np.array([6.40, 1.30, 0.0])),
-            ("O", co2_o2, np.array([6.40, 0.20, 0.0])),
+            ("O", co2_o1, np.array([6.30, 1.30, 0.0])),
+            ("O", co2_o2, np.array([6.30, 0.20, 0.0])),
         ]
         movers = VGroup()
         for sym, tgt, st in incoming:
@@ -330,16 +466,40 @@ class SolidAtoms(Scene):
         )
         self.wait(0.3)
 
-        # 大球收缩为 H2O 中的氧原子
+        # 尺度穿刺：宏观台球 → 原子核 → 落到氧原子
+        # zoom_through 会把 scene.mobjects 里的每个对象一起放大。
+        # 注意：.animate 播放后场景中的分子已是副本，无法用 movers 的身份 exclude，
+        # 因此按「除球与 HUD 外全部临时移出场景」的方式保护分子。
+        protected = [
+            m
+            for m in self.mobjects
+            if m is not plaque and m is not bar and m is not big_ball and m is not big_hl
+        ]
+        for m in protected:
+            self.remove(m)
         self.play(
-            big_ball.animate.scale(ATOM_RADIUS["O"] / 0.85).move_to(b_o),
-            big_hl.animate.scale(ATOM_RADIUS["O"] / 0.85).move_to(
+            *zoom_through(
+                self,
+                center=ORIGIN,
+                factor=3.2,
+                run_time=0.8,
+                peak=0.55,
+                exclude=[plaque, bar],
+            ),
+            run_time=0.8,
+        )  # → 25.2
+        self.add(*protected)
+
+        # 大球收缩为 H2O 中的氧原子（补偿上面 3.2 倍的尺度穿刺）
+        self.play(
+            big_ball.animate.scale(ATOM_RADIUS["O"] / 0.85 / 3.2).move_to(b_o),
+            big_hl.animate.scale(ATOM_RADIUS["O"] / 0.85 / 3.2).move_to(
                 b_o + np.array([-ATOM_RADIUS["O"] * 0.36, ATOM_RADIUS["O"] * 0.38, 0.0])
             ),
             run_time=1.2,
             rate_func=EASE,
-        )
-        self.wait(0.4)
+        )  # → 26.4
+        self.wait(0.4)  # → 26.8
 
         # 化学键与化学式标签
         bonds_b = VGroup(
@@ -353,12 +513,12 @@ class SolidAtoms(Scene):
             chem(r"\ce{CO2}", font_size=19, color=TEXT_SUB).move_to([3.60, -0.45, 0.0]),
         )
         self.play(Create(bonds_b), FadeIn(labels), run_time=1.1, rate_func=EASE)
-        self.wait(2.4)
+        self.wait(2.0)  # → 29.9
 
         # --- 整数比铭文：阿伏伽德罗的原子 / 分子之分 ---
         ins_b = chem_inscription(r"\ce{H2O} = 2\,\text{H} + \ce{O}", font_size=30)
         self.play(FadeIn(ins_b), run_time=1.0, rate_func=EASE)
-        self.wait(2.6)
+        self.wait(1.4)  # → 32.3
 
         # ══════════════ 结尾：中央留下一颗实心球原子（铺垫 Act 3）══════════════
         final_ball = _sphere("O", ORIGIN).scale(0.80 / ATOM_RADIUS["O"])
@@ -371,12 +531,20 @@ class SolidAtoms(Scene):
             run_time=1.4,
             rate_func=EASE,
         )
+        quote_avog = quote_card(
+            "分子是物质存在的最小单位",
+            "molecule — the smallest particle of a substance",
+            color=TEXT_SUB,
+            size=30,
+        )
+        quote_avog.move_to([0.0, 1.95, 0.0])
         self.play(
             Rotate(final_hl, angle=2 * PI, about_point=ORIGIN),
+            FadeIn(quote_avog, run_time=0.8),
             run_time=2.2,
             rate_func=linear,
-        )
-        self.wait(2.4)
+        )  # → 35.9
+        self.wait(2.0)  # → 37.9
 
         print(
             "SAFE:",
@@ -385,8 +553,9 @@ class SolidAtoms(Scene):
         close_to_black(
             self,
             FadeOut(VGroup(plaque, bar, final_ball, final_hl)),
+            FadeOut(quote_avog),
             run_time=0.9,
-        )
+        )  # → 38.8
 
 
 if __name__ == "__main__":
